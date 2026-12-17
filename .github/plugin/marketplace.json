@@ -1,0 +1,17 @@
+{
+  "name": "floorplan",
+  "owner": {
+    "name": "Hayden Smith"
+  },
+  "metadata": {
+    "description": "Interactive architecture map of your codebase with plain-English names, health check, screens, guided flows, and Ask."
+  },
+  "plugins": [
+    {
+      "name": "floorplan",
+      "source": "./",
+      "description": "See how your app actually fits together: an interactive map of your codebase where every part, file and web request has a plain-English name and description.",
+      "category": "productivity"
+    }
+  ]
+}

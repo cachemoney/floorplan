@@ -374,3 +374,78 @@ test('Pi .cmd shims resolve to pi-launcher.js and both @earendil-works and @mari
     assert.equal(s2.page.cli, true, entry[0]);
   }
 });
+
+test('Copilot Ask pipes stdin, enforces read-only flags, normalizes rg, handles #5692 session redaction, and resumes', async () => {
+  const s = await serve({ FLOORPLAN_COPILOT: path.join(FAKE, 'fake-copilot.mjs') });
+  assert.equal(s.page.engine, 'copilot');
+  assert.equal(s.page.cli, true);
+  assert.equal(s.page.change, false);
+
+  const events = await ask(s, 'REDACT-RESULT-SESSION: How do refunds work?');
+  assert.deepEqual(pick(events, 'progress').map((p) => p.text), ['Searching code for "refund"', 'Reading shop-api/routes/orders.js']);
+  const [answer] = pick(events, 'answer');
+  assert.equal(answer.title, 'Refunds');
+  // #5692: must keep session.start's data.sessionId rather than redacted '******'
+  assert.equal(answer.session, 'copilot-ses-1');
+
+  const follow = await ask(s, 'And then?', answer.session);
+  assert.equal(pick(follow, 'answer')[0].session, 'copilot-ses-1');
+
+  const [first, second] = s.calls();
+  assert.ok(!first.args.includes('-p') && !first.args.includes('--prompt'));
+  assert.ok(first.args.includes('--output-format') && first.args.includes('json'));
+  assert.ok(first.args.includes('--available-tools=view,grep,glob'));
+  assert.ok(first.args.includes('--deny-tool=write'));
+  assert.ok(first.args.includes('--deny-tool=url'));
+  assert.ok(first.args.includes('--allow-tool=read'));
+  assert.ok(first.args.includes('--disable-builtin-mcps'));
+  assert.ok(first.args.includes('--disable-mcp-server=computer-use'));
+  assert.ok(first.args.includes('--no-custom-instructions'));
+  assert.ok(first.args.includes('--no-ask-user'));
+  assert.ok(first.args.includes('--sync-session=off'));
+  assert.match(first.input, /Map overview snapshot:/);
+  assert.ok(second.args.includes('--resume=copilot-ses-1'));
+
+  const [signedOut] = pick(await ask(s, 'SIGNED-OUT'), 'failure');
+  assert.equal(signedOut.code, 'not_logged_in');
+  const [rateLimited] = pick(await ask(s, 'RATE-LIMITED'), 'failure');
+  assert.equal(rateLimited.code, 'rate_limited');
+});
+
+test('six-engine ENGINE_ORDER fallback and strict --engine non-fallback work deterministically', async () => {
+  // With all 4 new engines installed (claude/codex absent), antigravity wins first
+  const allNew = await serve({
+    FLOORPLAN_ANTIGRAVITY: path.join(FAKE, 'fake-antigravity.mjs'),
+    FLOORPLAN_OPENCODE: path.join(FAKE, 'fake-opencode.mjs'),
+    FLOORPLAN_PI: path.join(FAKE, 'fake-pi.mjs'),
+    FLOORPLAN_COPILOT: path.join(FAKE, 'fake-copilot.mjs'),
+  });
+  assert.equal(allNew.page.engine, 'antigravity');
+
+  // Drop antigravity -> opencode wins
+  const ocFirst = await serve({
+    FLOORPLAN_OPENCODE: path.join(FAKE, 'fake-opencode.mjs'),
+    FLOORPLAN_PI: path.join(FAKE, 'fake-pi.mjs'),
+    FLOORPLAN_COPILOT: path.join(FAKE, 'fake-copilot.mjs'),
+  });
+  assert.equal(ocFirst.page.engine, 'opencode');
+
+  // Drop opencode -> pi wins
+  const piFirst = await serve({
+    FLOORPLAN_PI: path.join(FAKE, 'fake-pi.mjs'),
+    FLOORPLAN_COPILOT: path.join(FAKE, 'fake-copilot.mjs'),
+  });
+  assert.equal(piFirst.page.engine, 'pi');
+
+  // Explicit FLOORPLAN_ENGINE=copilot never falls back to claude/codex/etc.
+  const missingCopilot = await serve({
+    FLOORPLAN_ENGINE: 'copilot',
+    FLOORPLAN_CLAUDE: path.join(FAKE, 'fake-claude.mjs'),
+    FLOORPLAN_PI: path.join(FAKE, 'fake-pi.mjs'),
+  });
+  assert.equal(missingCopilot.page.cli, false);
+  assert.equal(missingCopilot.page.want, 'copilot');
+  const [failure] = pick(await ask(missingCopilot, 'Anything?'), 'failure');
+  assert.equal(failure.code, 'cli_missing');
+  assert.match(failure.message, /GitHub Copilot/);
+});

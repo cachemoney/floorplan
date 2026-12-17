@@ -7,6 +7,7 @@
 | [Floorplan in Antigravity](antigravity.md) | Installing and using Floorplan in Google Antigravity (`agy`), read-only settings, and caveats |
 | [Floorplan in OpenCode](opencode.md) | Installing and verifying Floorplan in OpenCode, locked-down `floorplan_ask`, and capabilities |
 | [Floorplan in Pi](pi.md) | Installing and using Floorplan in Pi, ephemeral `--no-session` read-only mode, and capabilities |
+| [Floorplan in GitHub Copilot](copilot.md) | Installing and using Floorplan in standalone GitHub Copilot CLI, read-only flags, and caveats |
 | [Using the map](using-the-map.md) | Every button, view, panel, shortcut and right-click menu, and what a blueprint adds |
 | [How it works](how-it-works.md) | The pipeline from scan to map, how connections are found, how updates stay cheap, how blueprints are drawn and changed |
 | [What's in your project](project-files.md) | Every file Floorplan creates, which ones you can edit, and how it stays out of git |

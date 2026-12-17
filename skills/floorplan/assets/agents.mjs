@@ -1,7 +1,7 @@
 // Pure-data Agent Registry shared by Builder Agent detection, map builds, open.mjs,
 // serve.mjs, and the interactive viewer. Zero Node imports: safe to copy alongside the map.
 
-export const ENGINE_ORDER = ['claude', 'codex', 'antigravity', 'opencode', 'pi'];
+export const ENGINE_ORDER = ['claude', 'codex', 'antigravity', 'opencode', 'pi', 'copilot'];
 
 export const AGENTS = {
   claude: {
@@ -84,6 +84,20 @@ export const AGENTS = {
       /^PI_MODEL$/,
       /^PI_REASONING_LEVEL$/,
       /^PI_CODING_AGENT$/,
+    ],
+  },
+  copilot: {
+    id: 'copilot',
+    name: 'Copilot',
+    app: 'GitHub Copilot',
+    cli: 'GitHub Copilot CLI',
+    bin: 'copilot',
+    cliFlagAliases: [],
+    versionPattern: /copilot/i,
+    docs: 'https://docs.github.com/en/copilot/how-tos/use-copilot-agents/use-copilot-cli',
+    signIn: 'Run <code>copilot</code> in a terminal (or set <code>COPILOT_GITHUB_TOKEN</code>) to sign in, then ask again.',
+    scrubEnv: [
+      /^COPILOT_(CLI|ALLOW_ALL|ASSISTED_APPROVAL|PLAN_THEN_AUTOPILOT)$/,
     ],
   },
   none: {

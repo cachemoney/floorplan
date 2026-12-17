@@ -36,6 +36,16 @@ test('the Antigravity plugin matches the Claude Code plugin and its logo exists'
   assert.ok(fs.existsSync(path.join(REPO, agy.logo)), `logo: ${agy.logo}`);
 });
 
+test('the root Agent Plugins 1.0 manifest and Copilot marketplace match the Claude Code plugin', () => {
+  const rootPlugin = readJson(path.join(REPO, 'plugin.json'));
+  assert.equal(rootPlugin.name, plugin.name);
+  assert.equal(rootPlugin.version, plugin.version, 'plugin.json version');
+  const ghMarket = readJson(path.join(REPO, '.github', 'plugin', 'marketplace.json'));
+  const entry = ghMarket.plugins.find((p) => p.name === plugin.name);
+  assert.ok(entry, `.github/plugin/marketplace.json lists ${plugin.name}`);
+  assert.equal(entry.source, './');
+});
+
 test('the Codex marketplace lists this plugin, from this repo', () => {
   const codexMarket = readJson(path.join(REPO, '.agents', 'plugins', 'marketplace.json'));
   const entry = codexMarket.plugins.find((p) => p.name === plugin.name);

@@ -253,3 +253,24 @@ test('Pi is detected with precedence over CLAUDECODE and Antigravity, labels wra
     assert.ok(!fs.existsSync(path.join(root, 'AGENTS.md')), 'no AGENTS.md');
   } finally { cleanup(root); }
 });
+
+test('Copilot is detected with full 6-harness precedence, labels wrappers, and leaves copilot-instructions.md untouched', () => {
+  assert.equal(detectAgent({}, { COPILOT_CLI: '1' }), 'copilot');
+  assert.equal(detectAgent({}, { CLAUDECODE: '1', ANTIGRAVITY_AGENT: '1', COPILOT_CLI: '1' }), 'copilot');
+  // Full tie-break precedence: codex > opencode > pi > copilot > antigravity > claude
+  assert.equal(detectAgent({}, { CODEX_THREAD_ID: '1', OPENCODE: '1', PI_CODING_AGENT: '1', COPILOT_CLI: '1', ANTIGRAVITY_AGENT: '1' }), 'codex');
+  assert.equal(detectAgent({}, { OPENCODE: '1', PI_CODING_AGENT: '1', COPILOT_CLI: '1', ANTIGRAVITY_AGENT: '1' }), 'opencode');
+  assert.equal(detectAgent({}, { PI_CODING_AGENT: '1', COPILOT_CLI: '1', ANTIGRAVITY_AGENT: '1' }), 'pi');
+  assert.equal(cliLabel('copilot', 'GitHub Copilot CLI 1.0.121.'), 'GitHub Copilot CLI');
+  assert.equal(cliLabel('copilot', 'othertool 1.0.0'), 'othertool, found as the copilot command');
+
+  const root = shopApp();
+  try {
+    run('scan.mjs', root);
+    const out = run('build.mjs', root, '--agent', 'copilot');
+    assert.equal(readGraph(root).meta.agent, 'copilot');
+    assert.match(out, /AGENT {2}GitHub Copilot/);
+    assert.ok(!fs.existsSync(path.join(root, 'CLAUDE.local.md')), 'no CLAUDE.local.md');
+    assert.ok(!fs.existsSync(path.join(root, '.github', 'copilot-instructions.md')), 'no copilot-instructions.md');
+  } finally { cleanup(root); }
+});

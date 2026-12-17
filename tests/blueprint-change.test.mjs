@@ -191,3 +191,12 @@ test('Pi advertises Blueprint Change as unavailable and refuses mode: change', a
   const [failure] = pick(await s.change('also plan out refunds'), 'failure');
   assert.match(failure.message, /can't change a plan from the map/);
 });
+
+test('Copilot advertises Blueprint Change as unavailable and refuses mode: change', async () => {
+  const fakeCopilot = path.join(REPO, 'tests', 'fixtures', 'fake-cli', 'fake-copilot.mjs');
+  const s = await served([], null, { FLOORPLAN_COPILOT: fakeCopilot });
+  assert.equal(s.page.engine, 'copilot');
+  assert.equal(s.page.change, false);
+  const [failure] = pick(await s.change('also plan out refunds'), 'failure');
+  assert.match(failure.message, /can't change a plan from the map/);
+});

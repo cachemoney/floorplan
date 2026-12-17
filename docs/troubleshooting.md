@@ -51,7 +51,7 @@ Ask your coding agent to "update the floorplan". If a tab was already open, it r
 Maps made before version 0.1.3 load their layout engine from the internet, so check your connection or any content blocker, or ask Claude to "update the floorplan". Newer maps have everything built in and work offline.
 
 ### The Ask bar has no Change switch
-**Change** appears only on a [blueprint](getting-started.md#plan-something-you-havent-built-yet), opened through its server (`node floorplan/serve.mjs`) with a supported coding agent CLI available. A map of real code doesn't have it: ask your coding agent to change the code, then update the floorplan.
+**Change** appears only on a [blueprint](getting-started.md#plan-something-you-havent-built-yet), opened through its server (`node floorplan/serve.mjs`) with **Claude Code, Codex, or Antigravity** (pass `--engine claude|codex|antigravity` if needed). On OpenCode, Pi, and GitHub Copilot, use the copy-ready **Resolve with …** and **Build this with …** prompts instead. A map of real code doesn't have Change: ask your coding agent to change the code, then update the floorplan.
 
 ### A change to a blueprint failed, or I don't like it
 If the updated plan doesn't pass Floorplan's checks after a second try, nothing is saved and the map stays as it was; try asking more specifically. If a change went through but isn't what you wanted, press **Undo** in its summary, or ask for another change. The previous versions are kept in `floorplan/.cache/history/`.

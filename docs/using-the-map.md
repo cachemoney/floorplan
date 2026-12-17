@@ -117,7 +117,7 @@ Guided walkthroughs of the app's main jobs, like "Checkout" or "Sign up". A flow
 Type into the Ask bar at the bottom and press **Enter**. Your coding agent answers in a few sentences and shows an **answer board**: just the cards involved, how they connect, a short note on each, and a numbered walkthrough when the answer is a sequence. Follow-up suggestions appear under the answer. **Back to map** returns to where you were.
 
 - **Right-click → Ask about this** on any card or line adds it to your question as context.
-- The label in the bar shows what's answering (for example, **Claude Code** or **Codex** running on your computer and able to read your source code, or **Claude** when opened in the Claude app, which answers from the map alone).
+- The label in the bar shows what's answering (for example, **Claude Code**, **Codex**, **Antigravity**, **OpenCode**, **Pi**, or **GitHub Copilot** running on your computer, or **Claude** when opened in the Claude app, which answers from the map alone).
 - If neither is available, the bar explains what's needed. See [Troubleshooting](troubleshooting.md).
 
 ## Blueprints
@@ -128,7 +128,7 @@ Everything above describes a map of existing code, which is what most maps are. 
 - **Review** replaces Health. It's a design review of the plan: endpoints anyone could use to change data, endpoints with no decision on who may use them, questions the PRD leaves open, and pieces nothing connects to. Each item has **Show on map** and **Resolve on the map**, which switches the Ask bar to Change and fills in a request to settle it. For an open question, type your answer after "My answer:" and press **Enter**. (When the map isn't served or Change isn't supported, the button is **Resolve with …**, a request to paste instead.)
 - **Who may use it:** an endpoint's panel says whether anyone, signed-in people (and which ones), your own team, or another service may use it.
 - **Build it:** every part and file has **Build this with …**, which shows a request to build just that piece the way the plan describes (its files, endpoints, what it relies on and any open questions), ready to copy into your coding agent.
-- **Ask and Change:** the Ask bar has a switch. **Ask** answers questions from the plan and the PRD. **Change** takes requests like "also plan out refunds" or "drop the admin page". It takes a few minutes; then the map redraws, the new and changed cards are highlighted as recent work, and a summary offers **Show N changes**, **Undo** and suggested next changes.
+- **Ask and Change:** the Ask bar has a switch when your coding agent supports direct blueprint edits (**Claude Code, Codex, and Antigravity**). **Ask** answers questions from the plan and the PRD. **Change** takes requests like "also plan out refunds" or "drop the admin page". It takes a few minutes; then the map redraws, the new and changed cards are highlighted as recent work, and a summary offers **Show N changes**, **Undo** and suggested next changes. On **OpenCode, Pi, and GitHub Copilot**, Ask and Flows work on the map, and blueprint edits use copy-ready **Resolve with …** and **Build this with …** prompts instead.
 
 ## Right-click menus
 

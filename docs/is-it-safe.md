@@ -29,7 +29,7 @@ Asking questions on the map runs your supported coding agent CLI, which talks to
 |---|---|---|
 | `git` | scan | Read-only: which files are tracked, the current branch and commit, what changed since the last map |
 | `where` (Windows) or `which` | starting the map's server | Finding a supported coding agent CLI |
-| Registered agent CLIs (`claude`, `codex`, `agy`, `opencode`, `pi`) | when you ask a question on the map | Answering it, read-only: `claude -p`, `codex exec --sandbox read-only`, `agy` in plan mode with static read-only permissions, `opencode run --agent floorplan_ask` locked down via `OPENCODE_CONFIG_CONTENT`, or `pi -p --no-session --tools read,grep,find,ls` |
+| Registered agent CLIs (`claude`, `codex`, `agy`, `opencode`, `pi`, `copilot`) | when you ask a question on the map | Answering it, read-only: `claude -p`, `codex exec --sandbox read-only`, `agy` in plan mode with static read-only permissions, `opencode run --agent floorplan_ask` via `OPENCODE_CONFIG_CONTENT`, `pi -p --no-session --tools read,grep,find,ls`, or `copilot` with `--available-tools=view,grep,glob` and write/url/MCP denies |
 | `node` | throughout | Running Floorplan's own scripts |
 | `cmd /c start`, `open` or `xdg-open` | opening the map | Opening the map's local address in your browser |
 
@@ -92,6 +92,7 @@ node floorplan-check/tools/checksums.mjs --check <installed skill folder> --skil
 - **Claude Code:** `~/.claude/plugins/cache/floorplan/floorplan/<version>`
 - **Codex:** `~/.codex/plugins/cache/floorplan/floorplan/<version>`
 - **Antigravity:** check your installed plugin folder via `agy plugin list` (or `--skill` for Skill-Only Installs)
+- **GitHub Copilot / OpenCode / Pi / Skill-Only Installs:** pass the installed skill directory (such as `~/.agents/skills/floorplan` or `~/.copilot/installed-plugins/...`) with `--skill`
 
 It prints either that all files are identical, or which ones changed, are extra or are missing.
 

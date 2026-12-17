@@ -235,6 +235,23 @@ const ENGINE_SPECS = {
     },
     run: piRun,
   },
+  copilot: {
+    name: 'GitHub Copilot CLI', structured: false, toolMode: 'files', schemaFile: false, instructionsFile: false,
+    find: () => resolveCli(given('copilot') || [
+      ...which('copilot'),
+      ...(process.platform === 'win32'
+        ? [
+            path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet', 'Links', 'copilot.exe'),
+            path.join(process.env.APPDATA || '', 'npm', 'copilot.cmd'),
+          ]
+        : [
+            path.join(HOME, '.local', 'bin', 'copilot'),
+            '/opt/homebrew/bin/copilot',
+            '/usr/local/bin/copilot',
+          ]),
+    ], { npmEntries: [['@github', 'copilot', 'npm-loader.js']] }),
+    run: copilotRun,
+  },
 };
 const ENGINES = Object.fromEntries(
   ENGINE_ORDER.filter((id) => ENGINE_SPECS[id]).map((id) => [
@@ -656,6 +673,54 @@ function piRun(body, mode) {
         convos.set(session, [...turns, { q: question.slice(0, 500), a: String(a.answer || '').slice(0, 1500) }].slice(-4));
         out.answer({ ...a, session });
       }
+    },
+    lastError: () => lastErr,
+  };
+}
+// GitHub Copilot CLI: single subprocess with piped stdin, read-only tools, explicit denies, and --resume.
+function copilotRun(body, mode) {
+  const args = [
+    ...cli.args,
+    '--output-format', 'json',
+    '--available-tools=view,grep,glob',
+    '--deny-tool=write',
+    '--deny-tool=url',
+    '--allow-tool=read',
+    '--disable-builtin-mcps',
+    '--disable-mcp-server=computer-use',
+    '--no-custom-instructions',
+    '--no-ask-user',
+    '--sync-session=off',
+  ];
+  if (body.session) args.push('--resume=' + String(body.session));
+  if (model) args.push('--model', model);
+  const question = String(body.question || '').slice(0, 4000);
+  let sessionId = '';
+  let lastText = '';
+  let lastErr = '';
+  return {
+    args,
+    input: `${mode.instructions}\n\nThe question:\n${question}`,
+    onEvent(ev, out) {
+      if (ev.type === 'session.start' && ev.data?.sessionId) {
+        sessionId = String(ev.data.sessionId);
+      }
+      if (ev.type === 'tool.execution_start' && ev.data?.toolName) {
+        out.progress(describeTool(ev.data.toolName, ev.data.arguments || {}));
+      }
+      if (ev.type === 'assistant.message' && typeof ev.data?.content === 'string') {
+        lastText = ev.data.content;
+      }
+      if (ev.type === 'session.error') {
+        lastErr = String(ev.data?.message || ev.data?.errorType || 'Copilot reported an error');
+      }
+      if (ev.type !== 'result') return;
+      if ((ev.exitCode && ev.exitCode !== 0) || (lastErr && !lastText.trim())) {
+        out.fail(lastErr || `Copilot exited with code ${ev.exitCode}`);
+        return;
+      }
+      const resSession = ev.sessionId && ev.sessionId !== '******' ? String(ev.sessionId) : '';
+      out.answer({ ...parseAnswer({ result: lastText }), session: sessionId || resSession || body.session || undefined });
     },
     lastError: () => lastErr,
   };

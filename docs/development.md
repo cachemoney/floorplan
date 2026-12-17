@@ -12,6 +12,10 @@
   icon.png
 .antigravity-plugin/
   plugin.json          the same plugin for Google Antigravity (same skill, same version)
+.github/plugin/
+  marketplace.json     this repo as a GitHub Copilot plugin marketplace
+plugin.json            root Agent Plugins 1.0 manifest (same skill, same version)
+package.json           test script and Pi package metadata (`"pi": { "skills": ["./skills"] }`)
 .agents/plugins/
   marketplace.json     this repo as a Codex marketplace
 skills/floorplan/
@@ -62,7 +66,7 @@ claude plugin install floorplan@floorplan
 
 A plugin installed from a local folder runs straight from it, so edits apply in the next session with no update step.
 
-To try it in Codex, see [Trying a working copy](codex.md#trying-a-working-copy). Codex copies a local plugin when you add it, so run `codex plugin add floorplan@floorplan` again after each change. `--agent claude|codex|none` on build.mjs (or `FLOORPLAN_AGENT`) and `--engine claude|codex` on serve.mjs let you try either agent's map from anywhere.
+To try it in Codex, see [Trying a working copy](codex.md#trying-a-working-copy). `--agent claude|codex|antigravity|opencode|pi|copilot|none` on `build.mjs` (or `FLOORPLAN_AGENT`) and `--engine claude|codex|antigravity|opencode|pi|copilot` on `serve.mjs` (plus `--claude`, `--codex`, `--antigravity`/`--agy`, `--opencode`, `--pi`, `--copilot` binary overrides) let you try any harness's map from anywhere.
 
 The scripts also run on their own, which is the fastest way to work on them:
 
@@ -129,11 +133,11 @@ The tests use Node's built-in test runner, so there's nothing to install (`npm t
 | `editor-links.test.mjs` | **Open in editor**: VS Code by default, an editor named or linked in `architecture.json` or on the map's server, paths encoded so they can't break the link, and every setting that isn't an editor's own scheme (scripts, data, web and `file:` links, quotes) refused by the build and the server and ignored by the page |
 | `export.test.mjs` | exporting a copy to share: what's left out by default, the extras when asked, the Export button's endpoint |
 | `phone.test.mjs` | phone and tablet layout: the top bar wraps instead of overflowing, icon-only buttons keep a name, 44 px touch targets, the details sheet that opens when a box is tapped, the zoom buttons in the top row, the folding description and the AI-tool note shown only while asking (checks on the built page, not a real screen) |
-| `ask.test.mjs` | asking through supported agent CLIs: fallback order, `--engine`, read-only enforcement, follow-ups, sign-in errors, cross-platform shim resolution (stand-in CLIs in `fixtures/fake-cli/`) |
-| `agents.test.mjs` | telling Claude Code from Codex, what a map built by each records and writes, and the name open.mjs gives the program that answers questions (another program answering to the `claude` command is named as itself) |
+| `ask.test.mjs` | asking through all six supported agent CLIs: `ENGINE_ORDER` fallback, strict `--engine`, `--agy` alias precedence, read-only enforcement, follow-ups, sign-in/quota errors, `#5692` Copilot session redaction, OpenCode `onClose(0)`, Pi exit-0 errors, Antigravity `denied_actions`, cross-platform `.cmd` shim resolution (stand-in CLIs in `fixtures/fake-cli/`) |
+| `agents.test.mjs` | Builder Agent detection and tie-break precedence across all 6 harnesses and `none`, `VIEWER_AGENTS`, `scrubAgentEnv()`, `engineFlagNames()`, `'files'` Tool Mode capped `overview()`, `cliLabel()` wrappers, and `CLAUDE.local.md` Claude-only gating |
 | `unattended.test.mjs` | running without an agent session: a small driver follows `workflow.json` through a first map and a refresh with canned answers, using only `--json` and exit codes; the optional plain-language step (reworded, left alone, rejected for changing more than wording, or failed, with the map completing every time); nothing written outside `floorplan/`, a map that names no agent, git failures that fail loudly, the workflow file's names and schemas, `maskSecrets` as a stable export, and no change without unattended mode |
 | `read-only-install.test.mjs` | a skill whose files are read-only builds a map twice, and the files it puts next to the map stay writable, including over read-only ones an earlier version left (skips itself where read-only doesn't stop the user writing) |
-| `release.test.mjs` | the version agrees across the plugin `plugin.json` manifests, the README badge, the changelog and `CHECKSUMS.txt`, plus skill budgets and doc links |
+| `release.test.mjs` | the version agrees across all four `plugin.json` manifests, the README badge, the changelog and `CHECKSUMS.txt`, plus Antigravity logo presence, Copilot marketplace `source`, skill budgets, zero stale runtime copy, and doc links |
 | `supply-chain.test.mjs` | what the plugin can do stays what [Is it safe to install?](is-it-safe.md) says: no hooks, MCP servers or dependencies, one outbound request, a fixed list of programs and pre-approved scripts, no code loaded at run time, the vendored layout engine unchanged |
 | `touch.test.mjs` | touch gestures: a drag follows one finger and ends on a cancelled touch, two-finger pinch and pan, nothing re-fits the map mid-gesture (checks on the built page, not a real screen) |
 | `sandboxed.test.mjs` | a map whose browser refuses storage, the clipboard or new windows (a sandboxed frame, strict settings): settings kept in memory for the visit, no tour on its own, `#tour=0`, "Copied" only when it was, the address shown when a window is blocked, and nothing changed where storage works (the page's own code run against a pretend browser, not a real frame) |
@@ -169,8 +173,19 @@ Files in `skills/floorplan/assets/ui/` are inlined into every map, in name order
 | **Full Plugin Install** vs. **Skill-Only Install** | `tools/checksums.mjs --check` | Whole-repo plugin/package installs versus standalone copies of `skills/floorplan/`, defining the two verification modes of `--check` (auto-detected or `--skill`). |
 
 There are two lists, and an agent can be on one or both:
-- **The agent that built the map**, in `scripts/lib/agent.mjs`: an entry in `DETECT` that recognises it from the variables it sets for every command it runs. The map records it, so its prompts name the right agent.
-- **The agent that answers questions**, in `assets/serve.mjs`: an entry in `ENGINES` with its name, where to get it, `find` (where its CLI lives, plus a `--<name> <path>` override) and `run` (the arguments and how to read its output into progress and an answer).
+- **The agent that built the map**, in `scripts/lib/agent.mjs` (backed by `assets/agents.mjs`): an entry in `DETECT` / `DETECT_ORDER` that recognises it from the variables it sets for every command it runs. The map records it in `meta.agent`, so its prompts name the right agent.
+- **The agent that answers questions**, in `assets/serve.mjs`: an entry in `ENGINE_SPECS` (ordered by `ENGINE_ORDER` in `assets/agents.mjs`) with its `toolMode` (`'cli'` or `'files'`), `structured`, `schemaFile`, `instructionsFile`, `find` (where its CLI lives, plus `--<name> <path>` overrides), and `run` (arguments, `stdin`/`env`, stream event parser, and optional `onClose(code, out)`).
+
+### Six-engine capability matrix
+
+| `id` | `toolMode` | `structured` | `schemaFile` | `instructionsFile` | Follow-up mechanism |
+|---|---|---|---|---|---|
+| `claude` | `'cli'` | `true` | `false` | `false` | `--resume <session_id>` |
+| `codex` | `'cli'` | `true` | `'strict'` | `false` | `--ephemeral` + server `convos` (4 turns) |
+| `antigravity` | `'files'` | `true` | `'raw'` | `false` | `--conversation <id>` |
+| `opencode` | `'cli'` | `false` | `false` | `false` | `--archived --session <id>` |
+| `pi` | `'files'` | `false` | `false` | `true` | `--no-session` + server `convos` (4 turns) |
+| `copilot` | `'files'` | `false` | `false` | `false` | `--sync-session=off --resume=<id>` |
 
 An engine must be read-only in a way its CLI enforces, not only because the prompt asks; if it can't be, say so plainly in the docs. Set `structured: true` only when the CLI holds answers to the schema, because changing a blueprint from the map relies on it; without it, the map doesn't offer Change. Never take the command to run from the page or from saved settings. Add a stand-in CLI to `tests/fixtures/fake-cli/` and tests like `ask.test.mjs`.
 
@@ -211,12 +226,13 @@ An engine must be read-only in a way its CLI enforces, not only because the prom
 
 ### Releasing
 
-1. On an up-to-date `main`, run the tests and check the manifests, including the official plugin directory's requirements:
+1. On an up-to-date `main`, run the tests and check the manifests, including the official plugin directory's requirements and Antigravity validation:
    ```bash
    npm test
    claude plugin validate . --profile directory
+   agy plugin validate . --strict
    ```
-2. Bump `version` in `.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`, and the version badge in `README.md`.
+2. Bump `version` across all four manifests (`.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.antigravity-plugin/plugin.json`, `plugin.json`) and the version badge in `README.md`.
 3. Rename `## Unreleased` in `CHANGELOG.md` to `## X.Y.Z (YYYY-MM-DD)`.
 4. Write the release's fingerprints, after the version bump:
    ```bash
