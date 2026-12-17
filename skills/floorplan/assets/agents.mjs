@@ -1,7 +1,7 @@
 // Pure-data Agent Registry shared by Builder Agent detection, map builds, open.mjs,
 // serve.mjs, and the interactive viewer. Zero Node imports: safe to copy alongside the map.
 
-export const ENGINE_ORDER = ['claude', 'codex', 'antigravity'];
+export const ENGINE_ORDER = ['claude', 'codex', 'antigravity', 'opencode'];
 
 export const AGENTS = {
   claude: {
@@ -45,6 +45,26 @@ export const AGENTS = {
     signIn: 'Run <code>agy login</code> in a terminal (or sign in via the Antigravity app), then ask again.',
     scrubEnv: [
       /^ANTIGRAVITY_(AGENT|CONVERSATION_ID|ROOT_CONVERSATION_ID|TRAJECTORY_ID|LS_ADDRESS|LS_VERSION|CSRF_TOKEN|PROJECT_ID|APP_DATA_DIR|AGENTAPI_EXE|SOURCE_METADATA)$/,
+    ],
+  },
+  opencode: {
+    id: 'opencode',
+    name: 'OpenCode',
+    app: 'OpenCode',
+    cli: 'OpenCode',
+    bin: 'opencode',
+    cliFlagAliases: [],
+    versionPattern: /opencode/i,
+    docs: 'https://opencode.ai/docs',
+    signIn: 'Run <code>opencode auth login</code> in a terminal to sign in, then ask again.',
+    scrubEnv: [
+      /^OPENCODE$/,
+      /^OPENCODE_SESSION_ID$/,
+      /^OPENCODE_PASSWORD$/,
+      /^OPENCODE_SERVER_PASSWORD$/,
+      /^OPENCODE_CONFIG/,
+      /^OPENCODE_CLIENT$/,
+      /^OPENCODE_PTY_/,
     ],
   },
   none: {

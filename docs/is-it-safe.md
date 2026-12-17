@@ -29,7 +29,7 @@ Asking questions on the map runs your supported coding agent CLI, which talks to
 |---|---|---|
 | `git` | scan | Read-only: which files are tracked, the current branch and commit, what changed since the last map |
 | `where` (Windows) or `which` | starting the map's server | Finding a supported coding agent CLI |
-| Registered agent CLIs (`claude`, `codex`, `agy`) | when you ask a question on the map | Answering it, read-only: `claude -p` limited to reading files and Floorplan's lookup script, `codex exec --sandbox read-only`, or `agy` in plan mode with static read-only permissions |
+| Registered agent CLIs (`claude`, `codex`, `agy`, `opencode`) | when you ask a question on the map | Answering it, read-only: `claude -p`, `codex exec --sandbox read-only`, `agy` in plan mode with static read-only permissions, or `opencode run --agent floorplan_ask` locked down via `OPENCODE_CONFIG_CONTENT` |
 | `node` | throughout | Running Floorplan's own scripts |
 | `cmd /c start`, `open` or `xdg-open` | opening the map | Opening the map's local address in your browser |
 

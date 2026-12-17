@@ -41,11 +41,10 @@ async function served(replies, root, envOverride = { FLOORPLAN_CLAUDE: FAKE }) {
   });
   const page = JSON.parse(/window\.FLOORPLAN_SERVER=(\{.*?\});/.exec(await (await fetch(base + '/')).text())[1]);
   const token = page.token;
-  // the stand-in is Claude Code, which holds its answers to a schema, so the map offers Change
-  assert.equal(page.change, true);
   const post = (p, body) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', 'x-floorplan-token': token }, body: JSON.stringify(body || {}) });
   return {
     root,
+    page,
     async change(question) {
       const text = await (await post('/api/ask', { question, mode: 'change' })).text();
       return text.split('\n\n').filter(Boolean).map((b) => ({ event: /^event: (\w+)/.exec(b)[1], data: JSON.parse(/^data: (.*)$/m.exec(b)[1]) }));
@@ -79,6 +78,7 @@ function withRefunds(change = (p) => p) {
 
 test('a change is checked, saved and drawn, with what changed highlighted', async () => {
   const s = await served([withRefunds()]);
+  assert.equal(s.page.change, true);
   const events = await s.change('also plan out refunds');
   assert.deepEqual(pick(events, 'failure'), []);
   assert.deepEqual(pick(events, 'progress').map((p) => p.text), ['Reading floorplan/plan.json', 'Checking the updated plan']);
@@ -172,4 +172,13 @@ test('Antigravity supports Blueprint Change, retry on the same --conversation th
 
   assert.deepEqual(await s.undo(), { ok: true, left: 0 });
   assert.ok(!routeKeys(readGraph(s.root)).includes('POST /api/refunds'));
+});
+
+test('OpenCode advertises Blueprint Change as unavailable and refuses mode: change', async () => {
+  const fakeOc = path.join(REPO, 'tests', 'fixtures', 'fake-cli', 'fake-opencode.mjs');
+  const s = await served([], null, { FLOORPLAN_OPENCODE: fakeOc });
+  assert.equal(s.page.engine, 'opencode');
+  assert.equal(s.page.change, false);
+  const [failure] = pick(await s.change('also plan out refunds'), 'failure');
+  assert.match(failure.message, /can't change a plan from the map/);
 });

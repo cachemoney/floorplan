@@ -206,7 +206,7 @@ test('agent registry has zero Node imports and locks the expected CLI binary lis
   const { AGENTS } = await import(new URL('../skills/floorplan/assets/agents.mjs', import.meta.url));
   assert.deepEqual(
     Object.values(AGENTS).map((a) => a.bin).filter(Boolean).sort(),
-    ['agy', 'claude', 'codex'],
+    ['agy', 'claude', 'codex', 'opencode'],
     `registered binaries changed. ${UPDATE}`,
   );
 });

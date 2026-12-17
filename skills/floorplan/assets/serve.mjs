@@ -207,6 +207,15 @@ const ENGINE_SPECS = {
     ]),
     run: antigravityRun,
   },
+  opencode: {
+    name: 'OpenCode', structured: false, toolMode: 'cli', schemaFile: false, instructionsFile: false,
+    find: () => resolveCli(given('opencode') || [
+      ...which('opencode'),
+      path.join(HOME, '.opencode', 'bin', process.platform === 'win32' ? 'opencode.exe' : 'opencode'),
+      ...(process.platform === 'win32' ? [path.join(process.env.APPDATA || '', 'npm', 'opencode.cmd')] : []),
+    ], { npmEntries: [['@opencode', 'cli', 'bin', 'opencode.cjs']] }),
+    run: opencodeRun,
+  },
 };
 const ENGINES = Object.fromEntries(
   ENGINE_ORDER.filter((id) => ENGINE_SPECS[id]).map((id) => [
@@ -498,6 +507,79 @@ function antigravityRun(body, mode) {
       }
       const ans = parseAnswer(structured ? { structured_output: structured } : { result: response });
       out.answer({ ...ans, session: r.conversation_id || ev.conversation_id || conversationId || body.session || undefined });
+    },
+    lastError: () => lastErr,
+  };
+}
+// OpenCode: `opencode run` with a dynamically injected locked-down `floorplan_ask` primary agent.
+const OPENCODE_ASK_CONFIG = JSON.stringify({
+  agent: {
+    floorplan_ask: {
+      mode: 'primary',
+      permission: {
+        '*': 'deny',
+        read: {
+          '*': 'allow',
+          'floorplan/index.html': 'deny',
+          'floorplan/serve.mjs': 'deny',
+          'floorplan/page-safety.mjs': 'deny',
+          'floorplan/.cache/**': 'deny',
+        },
+        grep: 'allow',
+        glob: 'allow',
+        bash: {
+          '*': 'deny',
+          'node floorplan/query.mjs *': 'allow',
+        },
+        shell: {
+          '*': 'deny',
+          'node floorplan/query.mjs *': 'allow',
+        },
+        'mcp.use': 'deny',
+        'skill.use': 'deny',
+        'plugin.use': 'deny',
+        'websearch.use': 'deny',
+      },
+    },
+  },
+});
+function opencodeRun(body, mode) {
+  const args = [
+    ...cli.args, 'run', '--standalone', '--format', 'json', '--archived', '--agent', 'floorplan_ask',
+  ];
+  if (body.session) args.push('--session', String(body.session));
+  if (model) args.push('--model', model);
+  const question = String(body.question || '').slice(0, 4000);
+  let sessionId = '';
+  let lastText = '';
+  let lastErr = '';
+  return {
+    args,
+    env: { OPENCODE_CONFIG_CONTENT: OPENCODE_ASK_CONFIG },
+    input: `${mode.instructions}\n\nThe question:\n${question}`,
+    onEvent(ev, out) {
+      if (ev.sessionID) sessionId = String(ev.sessionID);
+      if ((ev.type === 'tool_use' || ev.type === 'step_start') && ev.part?.tool) {
+        out.progress(describeTool(ev.part.tool, ev.part.state?.input || {}));
+      }
+      if (ev.type === 'text') {
+        lastText += String(ev.part?.text || ev.text || '');
+      }
+      if (ev.type === 'error') {
+        const msg = ev.error?.message || ev.message || '';
+        const kind = ev.error?.type || '';
+        lastErr = [kind, msg].filter(Boolean).join(': ') || 'OpenCode reported an error';
+        out.fail(lastErr);
+      }
+    },
+    onClose(code, out) {
+      if (code !== 0) return;
+      if (lastErr) { out.fail(lastErr); return; }
+      if (lastText.trim()) {
+        out.answer({ ...parseAnswer({ result: lastText }), session: sessionId || body.session || undefined });
+      } else {
+        out.fail('OpenCode returned an empty answer');
+      }
     },
     lastError: () => lastErr,
   };

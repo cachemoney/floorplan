@@ -244,3 +244,54 @@ test('Antigravity surfaces denied_actions, auth/quota errors, and --agy/FLOORPLA
   assert.equal(canonicalWins.page.engine, 'antigravity');
   assert.equal(canonicalWins.page.cli, true);
 });
+
+test('OpenCode Ask runs locked-down floorplan_ask agent, finalizes via onClose(0), resumes --session, and scrubs env', async () => {
+  const s = await serve({
+    FLOORPLAN_OPENCODE: path.join(FAKE, 'fake-opencode.mjs'),
+    OPENCODE: '1',
+    OPENCODE_SESSION_ID: 'parent-ses',
+    OPENCODE_CLIENT: 'tui',
+    AI_AGENT: 'opencode',
+  });
+  assert.equal(s.page.engine, 'opencode');
+  assert.equal(s.page.cli, true);
+  assert.equal(s.page.change, false);
+
+  const events = await ask(s, 'How do refunds work?');
+  assert.deepEqual(pick(events, 'progress').map((p) => p.text), ['Reading the map overview', 'Reading shop-api/routes/orders.js']);
+  const [answer] = pick(events, 'answer');
+  assert.equal(answer.title, 'Refunds');
+  assert.equal(answer.session, 'ses_opencode_1');
+
+  const follow = await ask(s, 'Who can ask for one?', answer.session);
+  assert.equal(pick(follow, 'answer')[0].session, 'ses_opencode_1');
+
+  const [first, second] = s.calls();
+  assert.deepEqual(first.args.slice(0, 7), ['run', '--standalone', '--format', 'json', '--archived', '--agent', 'floorplan_ask']);
+  assert.ok(!first.args.includes('--auto'), 'never pass --auto');
+  assert.ok(!first.args.includes('plan'), 'never use built-in plan agent');
+  const perm = first.config?.agent?.floorplan_ask?.permission;
+  assert.equal(first.config?.agent?.floorplan_ask?.mode, 'primary');
+  assert.equal(perm['*'], 'deny');
+  assert.equal(perm.read['*'], 'allow');
+  assert.equal(perm.read['floorplan/index.html'], 'deny');
+  assert.equal(perm.read['floorplan/serve.mjs'], 'deny');
+  assert.equal(perm.read['floorplan/page-safety.mjs'], 'deny');
+  assert.equal(perm.read['floorplan/.cache/**'], 'deny');
+  assert.equal(perm.grep, 'allow');
+  assert.equal(perm.glob, 'allow');
+  assert.equal(perm.bash['*'], 'deny');
+  assert.equal(perm.bash['node floorplan/query.mjs *'], 'allow');
+  assert.equal(perm['mcp.use'], 'deny');
+  assert.equal(perm['skill.use'], 'deny');
+  assert.equal(perm['plugin.use'], 'deny');
+  assert.equal(perm['websearch.use'], 'deny');
+  assert.deepEqual(first.scrubbedEnv, { OPENCODE: null, OPENCODE_SESSION_ID: null, OPENCODE_CLIENT: null, AI_AGENT: null });
+  assert.match(first.input, /node floorplan\/query\.mjs/);
+  assert.equal(second.args[second.args.indexOf('--session') + 1], 'ses_opencode_1');
+
+  const [signedOut] = pick(await ask(s, 'SIGNED-OUT'), 'failure');
+  assert.equal(signedOut.code, 'not_logged_in');
+  const [rateLimited] = pick(await ask(s, 'RATE-LIMITED'), 'failure');
+  assert.equal(rateLimited.code, 'rate_limited');
+});

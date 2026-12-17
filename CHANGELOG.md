@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **OpenCode support:** Added automatic OpenCode Builder Agent detection, headless read-only Ask and Flow execution via a dynamically injected `floorplan_ask` agent (`OPENCODE_CONFIG_CONTENT`, `--standalone --archived`), `provider.auth`/`provider.quota` failure classification, Skill-Only Install instructions, and [Floorplan in OpenCode](docs/opencode.md).
 - **Google Antigravity (`agy`) support:** Added a native `.antigravity-plugin/plugin.json` manifest, automatic Antigravity Builder Agent detection, headless read-only Ask/Flow/Blueprint Change execution via `agy`, `--agy`/`FLOORPLAN_AGY` overrides, a pure-data Agent Registry (`skills/floorplan/assets/agents.mjs`), Skill-Only `--skill` checksum verification, and [Floorplan in Antigravity](docs/antigravity.md).
 
 ## 0.11.0 (2026-11-16)

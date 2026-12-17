@@ -216,3 +216,21 @@ test('Antigravity is detected with precedence over CLAUDECODE, labels wrappers, 
     assert.ok(!fs.existsSync(path.join(root, 'GEMINI.md')), 'no GEMINI.md');
   } finally { cleanup(root); }
 });
+
+test('OpenCode is detected with precedence over CLAUDECODE and Antigravity, labels wrappers, and builds cleanly', () => {
+  assert.equal(detectAgent({}, { OPENCODE: '1' }), 'opencode');
+  assert.equal(detectAgent({}, { OPENCODE_SESSION_ID: 'ses_1' }), 'opencode');
+  assert.equal(detectAgent({}, { CLAUDECODE: '1', ANTIGRAVITY_AGENT: '1', AI_AGENT: 'opencode' }), 'opencode');
+  assert.equal(cliLabel('opencode', 'opencode v2.5.1'), 'OpenCode');
+  assert.equal(cliLabel('opencode', 'wrapper 1.0.0'), 'wrapper, found as the opencode command');
+
+  const root = shopApp();
+  try {
+    run('scan.mjs', root);
+    const out = run('build.mjs', root, '--agent', 'opencode');
+    assert.equal(readGraph(root).meta.agent, 'opencode');
+    assert.match(out, /AGENT {2}OpenCode/);
+    assert.ok(!fs.existsSync(path.join(root, 'CLAUDE.local.md')), 'no CLAUDE.local.md');
+    assert.ok(!fs.existsSync(path.join(root, 'AGENTS.md')), 'no AGENTS.md');
+  } finally { cleanup(root); }
+});
