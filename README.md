@@ -15,6 +15,7 @@ Your coding agent reads your codebase and draws an interactive map of it. Every 
 [![Codex plugin](https://img.shields.io/badge/Codex-plugin-111?style=flat-square)](docs/codex.md)
 [![Antigravity plugin](https://img.shields.io/badge/Antigravity-plugin-4285F4?style=flat-square)](docs/antigravity.md)
 [![OpenCode skill](https://img.shields.io/badge/OpenCode-skill-111?style=flat-square)](docs/opencode.md)
+[![Pi package](https://img.shields.io/badge/Pi-package-111?style=flat-square)](docs/pi.md)
 [![Tests](https://img.shields.io/github/actions/workflow/status/haydenschmitty/floorplan/test.yml?branch=main&style=flat-square&label=tests)](https://github.com/haydenschmitty/floorplan/actions/workflows/test.yml)
 [![Version](https://img.shields.io/badge/version-0.11.0-111?style=flat-square)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-111?style=flat-square)](LICENSE)
@@ -53,7 +54,7 @@ All three turn code into something you can see, and all three are worth knowing.
 | **Made for** | People who build with AI and don't read the code | Anyone explaining a system, a process or an idea | Developers getting to know a large codebase |
 | **What you get** | A zoomable map of your whole app: parts, files and endpoints, the screens, the requests between frontend and backend (even across repos), and outside services | A polished diagram in one of 10 types (architecture, sequence, ERD…) or a one-page explainer, from a repo or just a description | A knowledge graph of every file, function and class, with layers, a business-domain view and guided tours |
 | **Only here** | **Health check** (keys in code, open Supabase tables and Firebase rules, fakeable Stripe webhooks, endpoints anyone can use), **Recent work** (what your AI just changed, and why), blueprints from a PRD | 10 diagram types, image and video exports, diagrams of things that aren't code | Diff impact, a dashboard that adapts to your role, knowledge-base graphs |
-| **Runs in** | Claude Code, Codex, Antigravity, OpenCode | Claude Code, Codex, Cursor, OpenCode and more | Claude Code, Codex, Cursor, Copilot, Gemini CLI and more |
+| **Runs in** | Claude Code, Codex, Antigravity, OpenCode, Pi | Claude Code, Codex, Cursor, OpenCode and more | Claude Code, Codex, Cursor, Copilot, Gemini CLI and more |
 
 **Pick Floorplan** to understand and check an app you own. **Pick Archify** to draw a diagram for a doc, a talk or a decision. **Pick Understand Anything** to study a large codebase function by function.
 
@@ -210,6 +211,14 @@ npx skills add cachemoney/floorplan
 ```
 
 Start a new session and ask for a floorplan. Ask and guided flows run through a locked-down `floorplan_ask` agent; blueprint edits use copy-ready prompts. More in [Floorplan in OpenCode](docs/opencode.md).
+
+### Pi
+
+```bash
+pi install git:github.com/cachemoney/floorplan
+```
+
+Start a new session and ask for a floorplan. Ask and guided flows run ephemerally (`--no-session`) with read-only file/search tools; blueprint edits use copy-ready prompts. More in [Floorplan in Pi](docs/pi.md).
 
 ## Quick start
 

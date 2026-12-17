@@ -59,7 +59,10 @@ test('the plugin is only a skill: no hooks, MCP servers or commands that run on 
 test('nothing to install: no dependencies and no install scripts', () => {
   const pkg = json('package.json');
   for (const k of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'bundledDependencies']) assert.equal(pkg[k], undefined, `package.json ${k}. ${UPDATE}`);
+  assert.equal(pkg.version, undefined, `package.json version. ${UPDATE}`);
   assert.deepEqual(pkg.scripts, { test: 'node --test' }, `package.json scripts: only the tests. ${UPDATE}`);
+  assert.ok(Array.isArray(pkg.keywords) && pkg.keywords.includes('pi-package'), `package.json pi-package keyword. ${UPDATE}`);
+  assert.deepEqual(pkg.pi, { skills: ['./skills'] }, `package.json pi.skills. ${UPDATE}`);
   assert.ok(!allFiles(REPO).some((f) => /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(f)), 'no lockfile, because nothing is installed');
 });
 
@@ -206,7 +209,7 @@ test('agent registry has zero Node imports and locks the expected CLI binary lis
   const { AGENTS } = await import(new URL('../skills/floorplan/assets/agents.mjs', import.meta.url));
   assert.deepEqual(
     Object.values(AGENTS).map((a) => a.bin).filter(Boolean).sort(),
-    ['agy', 'claude', 'codex', 'opencode'],
+    ['agy', 'claude', 'codex', 'opencode', 'pi'],
     `registered binaries changed. ${UPDATE}`,
   );
 });

@@ -182,3 +182,12 @@ test('OpenCode advertises Blueprint Change as unavailable and refuses mode: chan
   const [failure] = pick(await s.change('also plan out refunds'), 'failure');
   assert.match(failure.message, /can't change a plan from the map/);
 });
+
+test('Pi advertises Blueprint Change as unavailable and refuses mode: change', async () => {
+  const fakePi = path.join(REPO, 'tests', 'fixtures', 'fake-cli', 'fake-pi.mjs');
+  const s = await served([], null, { FLOORPLAN_PI: fakePi });
+  assert.equal(s.page.engine, 'pi');
+  assert.equal(s.page.change, false);
+  const [failure] = pick(await s.change('also plan out refunds'), 'failure');
+  assert.match(failure.message, /can't change a plan from the map/);
+});

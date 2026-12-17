@@ -6,7 +6,7 @@ Plugins for coding agents can run code on your computer, so it's worth asking. S
 
 - **No hooks or extensions.** Hooks and plugin lifecycle extensions run code automatically on events in every session, which makes them a common hiding place. Floorplan ships none (including no OpenCode plugins or Copilot hooks).
 - **No MCP servers.** Floorplan has none, so it never starts a server that downloads its newest version with `npx`.
-- **No dependencies, no install scripts.** Nothing comes from npm, at install time or ever. Its `package.json` exists only to run the tests.
+- **No dependencies, no install scripts.** Nothing comes from npm, at install time or ever. Its `package.json` declares `pi` skill discovery metadata (`keywords: ["pi-package"]`, `pi: { skills: ["./skills"] }`) and gives `npm test` a home, with zero dependencies.
 - **Never downloads anything, and never runs code from the internet.** No `eval`, no loading code at run time, no encoded payloads.
 - **Never changes your code.** It writes only its own `floorplan/` folder and, in Claude Code and only if you say yes, a marked section of `CLAUDE.local.md`. See [What's in your project](project-files.md).
 - **No analytics or tracking.**
@@ -29,7 +29,7 @@ Asking questions on the map runs your supported coding agent CLI, which talks to
 |---|---|---|
 | `git` | scan | Read-only: which files are tracked, the current branch and commit, what changed since the last map |
 | `where` (Windows) or `which` | starting the map's server | Finding a supported coding agent CLI |
-| Registered agent CLIs (`claude`, `codex`, `agy`, `opencode`) | when you ask a question on the map | Answering it, read-only: `claude -p`, `codex exec --sandbox read-only`, `agy` in plan mode with static read-only permissions, or `opencode run --agent floorplan_ask` locked down via `OPENCODE_CONFIG_CONTENT` |
+| Registered agent CLIs (`claude`, `codex`, `agy`, `opencode`, `pi`) | when you ask a question on the map | Answering it, read-only: `claude -p`, `codex exec --sandbox read-only`, `agy` in plan mode with static read-only permissions, `opencode run --agent floorplan_ask` locked down via `OPENCODE_CONFIG_CONTENT`, or `pi -p --no-session --tools read,grep,find,ls` |
 | `node` | throughout | Running Floorplan's own scripts |
 | `cmd /c start`, `open` or `xdg-open` | opening the map | Opening the map's local address in your browser |
 

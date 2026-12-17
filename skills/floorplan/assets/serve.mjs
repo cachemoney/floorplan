@@ -216,6 +216,25 @@ const ENGINE_SPECS = {
     ], { npmEntries: [['@opencode', 'cli', 'bin', 'opencode.cjs']] }),
     run: opencodeRun,
   },
+  pi: {
+    name: 'Pi', structured: false, toolMode: 'files', schemaFile: false, instructionsFile: true,
+    find: () => {
+      const piDir = process.env.PI_CODING_AGENT_DIR || path.join(HOME, '.pi', 'agent');
+      return resolveCli(given('pi') || [
+        ...which('pi'),
+        ...(process.platform === 'win32'
+          ? [path.join(piDir, 'bin', 'pi.cmd'), path.join(process.env.APPDATA || '', 'npm', 'pi.cmd')]
+          : [path.join(piDir, 'bin', 'pi'), path.join(HOME, '.local', 'bin', 'pi'), path.join(HOME, 'bin', 'pi')]),
+      ], {
+        siblingLaunchers: ['pi-launcher.js'],
+        npmEntries: [
+          ['@earendil-works', 'pi-coding-agent', 'dist', 'bundle', 'cli.js'],
+          ['@mariozechner', 'pi-coding-agent', 'dist', 'cli.js'],
+        ],
+      });
+    },
+    run: piRun,
+  },
 };
 const ENGINES = Object.fromEntries(
   ENGINE_ORDER.filter((id) => ENGINE_SPECS[id]).map((id) => [
@@ -579,6 +598,63 @@ function opencodeRun(body, mode) {
         out.answer({ ...parseAnswer({ result: lastText }), session: sessionId || body.session || undefined });
       } else {
         out.fail('OpenCode returned an empty answer');
+      }
+    },
+    lastError: () => lastErr,
+  };
+}
+// Pi: `pi -p --mode json --no-session` with read-only file/search tools and server-side 4-turn history.
+function piRun(body, mode) {
+  const session = convos.has(body.session) ? body.session : crypto.randomBytes(8).toString('hex');
+  const turns = convos.get(session) || [];
+  const question = String(body.question || '').slice(0, 4000);
+  const earlier = turns.length ? `Earlier in this conversation:\n${turns.map((t) => `Q: ${t.q}\nA: ${t.a}`).join('\n\n')}\n\n` : '';
+  const args = [
+    ...cli.args, '-p', '--mode', 'json', '--no-session',
+    '--no-extensions', '--no-mcp', '--no-skills', '--no-prompt-templates',
+    '--no-themes', '--no-context-files', '--no-approve',
+    '--tools', 'read,grep,find,ls',
+    '--append-system-prompt', mode.instructionsFile,
+  ];
+  if (model) args.push('--model', model);
+  let lastText = '';
+  let lastErr = '';
+  const extractText = (content) => {
+    if (typeof content === 'string') return content;
+    if (Array.isArray(content)) return content.filter((b) => b?.type === 'text' && b.text).map((b) => b.text).join('');
+    return '';
+  };
+  return {
+    args,
+    input: `${earlier}${question}`,
+    onEvent(ev, out) {
+      if (ev.type === 'tool_execution_start' && ev.toolName) {
+        out.progress(describeTool(ev.toolName, ev.args || {}));
+      }
+      if (ev.type === 'message_end' && ev.message) {
+        const txt = extractText(ev.message.content);
+        if (txt) lastText = txt;
+        if (ev.message.stopReason === 'error' || ev.message.stopReason === 'aborted') {
+          lastErr = String(ev.message.errorMessage || 'Pi reported an error');
+        } else if (txt) {
+          lastErr = '';
+        }
+      }
+      if (ev.type === 'agent_end' || ev.type === 'agent_settled') {
+        if (lastErr && !lastText.trim()) { out.fail(lastErr); return; }
+        if (lastErr) { out.fail(lastErr); return; }
+        if (!lastText.trim()) return;
+        const a = parseAnswer({ result: lastText });
+        convos.set(session, [...turns, { q: question.slice(0, 500), a: String(a.answer || '').slice(0, 1500) }].slice(-4));
+        out.answer({ ...a, session });
+      }
+    },
+    onClose(code, out) {
+      if (lastErr) out.fail(lastErr);
+      else if (code === 0 && lastText.trim()) {
+        const a = parseAnswer({ result: lastText });
+        convos.set(session, [...turns, { q: question.slice(0, 500), a: String(a.answer || '').slice(0, 1500) }].slice(-4));
+        out.answer({ ...a, session });
       }
     },
     lastError: () => lastErr,

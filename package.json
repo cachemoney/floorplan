@@ -1,8 +1,16 @@
 {
   "name": "floorplan",
   "private": true,
-  "description": "Floorplan, a Claude Code plugin. No dependencies: this file only gives `npm test` a home.",
+  "description": "Floorplan, a codebase architecture map skill for coding agents. No dependencies: this file declares Pi package metadata and gives `npm test` a home.",
   "license": "MIT",
+  "keywords": [
+    "pi-package"
+  ],
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  },
   "engines": { "node": ">=18" },
   "scripts": {
     "test": "node --test"

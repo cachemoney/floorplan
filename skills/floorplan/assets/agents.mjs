@@ -1,7 +1,7 @@
 // Pure-data Agent Registry shared by Builder Agent detection, map builds, open.mjs,
 // serve.mjs, and the interactive viewer. Zero Node imports: safe to copy alongside the map.
 
-export const ENGINE_ORDER = ['claude', 'codex', 'antigravity', 'opencode'];
+export const ENGINE_ORDER = ['claude', 'codex', 'antigravity', 'opencode', 'pi'];
 
 export const AGENTS = {
   claude: {
@@ -65,6 +65,25 @@ export const AGENTS = {
       /^OPENCODE_CONFIG/,
       /^OPENCODE_CLIENT$/,
       /^OPENCODE_PTY_/,
+    ],
+  },
+  pi: {
+    id: 'pi',
+    name: 'Pi',
+    app: 'Pi',
+    cli: 'Pi',
+    bin: 'pi',
+    cliFlagAliases: [],
+    versionPattern: /\bpi\b|^\d+\.\d+\.\d+/i,
+    docs: 'https://pi.dev',
+    signIn: 'Run <code>pi</code> in a terminal (or use <code>/login</code>) to sign in, then ask again.',
+    scrubEnv: [
+      /^PI_SESSION_ID$/,
+      /^PI_SESSION_FILE$/,
+      /^PI_PROVIDER$/,
+      /^PI_MODEL$/,
+      /^PI_REASONING_LEVEL$/,
+      /^PI_CODING_AGENT$/,
     ],
   },
   none: {

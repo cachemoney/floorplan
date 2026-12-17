@@ -2,7 +2,7 @@
 
 Prefer to watch? The [walkthrough video](https://youtu.be/NTUUzC7L_NQ) covers installing Floorplan and touring a finished map.
 
-Floorplan works in **Claude Code**, **Codex**, **Antigravity** (`agy`), and **OpenCode**. Making and using a map is the same across them; only installing differs. This guide shows Claude Code, and dedicated guides cover [Codex](codex.md), [Antigravity](antigravity.md), and [OpenCode](opencode.md).
+Floorplan works in **Claude Code**, **Codex**, **Antigravity** (`agy`), **OpenCode**, and **Pi**. Making and using a map is the same across them; only installing differs. This guide shows Claude Code, and dedicated guides cover [Codex](codex.md), [Antigravity](antigravity.md), [OpenCode](opencode.md), and [Pi](pi.md).
 
 ## What you need
 
@@ -11,6 +11,8 @@ Floorplan works in **Claude Code**, **Codex**, **Antigravity** (`agy`), and **Op
 - **With Claude Code, recommended: the [Claude Code CLI](https://code.claude.com/docs/en/overview)**, even if you mainly use the desktop app. With it, the map's Ask bar can read your actual code when answering questions. Codex needs nothing extra: its app includes what the Ask bar uses.
 
 ## Install
+
+**In Pi**, run `pi install git:github.com/cachemoney/floorplan`. Details in [Floorplan in Pi](pi.md#install).
 
 **In OpenCode**, follow the Skill-Only Install steps in [Floorplan in OpenCode](opencode.md#install).
 

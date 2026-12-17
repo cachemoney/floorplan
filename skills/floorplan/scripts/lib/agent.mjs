@@ -11,9 +11,10 @@ export const AGENTS = Object.keys(AGENT_REGISTRY);
 const DETECT = {
   codex: (env) => !!(env.CODEX_THREAD_ID || env.CODEX_SESSION_ID),
   opencode: (env) => !!(env.OPENCODE || env.OPENCODE_SESSION_ID || env.AI_AGENT === 'opencode'),
+  pi: (env) => !!(env.PI_CODING_AGENT || env.PI_SESSION_ID || env.AI_AGENT === 'pi'),
   antigravity: (env) => !!(env.ANTIGRAVITY_AGENT || env.ANTIGRAVITY_CONVERSATION_ID),
 };
-const DETECT_ORDER = ['codex', 'opencode', 'antigravity'];
+const DETECT_ORDER = ['codex', 'opencode', 'pi', 'antigravity'];
 
 export function detectAgent(args = {}, env = process.env) {
   const v = String(args.agent || env.FLOORPLAN_AGENT || '').toLowerCase();

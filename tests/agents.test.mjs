@@ -234,3 +234,22 @@ test('OpenCode is detected with precedence over CLAUDECODE and Antigravity, labe
     assert.ok(!fs.existsSync(path.join(root, 'AGENTS.md')), 'no AGENTS.md');
   } finally { cleanup(root); }
 });
+
+test('Pi is detected with precedence over CLAUDECODE and Antigravity, labels wrappers, and builds cleanly', () => {
+  assert.equal(detectAgent({}, { PI_CODING_AGENT: '1' }), 'pi');
+  assert.equal(detectAgent({}, { PI_SESSION_ID: 'pi_1' }), 'pi');
+  assert.equal(detectAgent({}, { CLAUDECODE: '1', ANTIGRAVITY_AGENT: '1', AI_AGENT: 'pi' }), 'pi');
+  assert.equal(cliLabel('pi', '1.10.0'), 'Pi');
+  assert.equal(cliLabel('pi', 'pi 1.10.0'), 'Pi');
+  assert.equal(cliLabel('pi', 'othertool 1.0.0'), 'othertool, found as the pi command');
+
+  const root = shopApp();
+  try {
+    run('scan.mjs', root);
+    const out = run('build.mjs', root, '--agent', 'pi');
+    assert.equal(readGraph(root).meta.agent, 'pi');
+    assert.match(out, /AGENT {2}Pi/);
+    assert.ok(!fs.existsSync(path.join(root, 'CLAUDE.local.md')), 'no CLAUDE.local.md');
+    assert.ok(!fs.existsSync(path.join(root, 'AGENTS.md')), 'no AGENTS.md');
+  } finally { cleanup(root); }
+});

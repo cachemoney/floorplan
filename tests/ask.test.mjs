@@ -295,3 +295,82 @@ test('OpenCode Ask runs locked-down floorplan_ask agent, finalizes via onClose(0
   const [rateLimited] = pick(await ask(s, 'RATE-LIMITED'), 'failure');
   assert.equal(rateLimited.code, 'rate_limited');
 });
+
+test('Pi Ask runs ephemeral read-only with cached instructions, 4-turn convos, and exit-0 error detection', async () => {
+  const s = await serve({ FLOORPLAN_PI: path.join(FAKE, 'fake-pi.mjs') });
+  assert.equal(s.page.engine, 'pi');
+  assert.equal(s.page.cli, true);
+  assert.equal(s.page.change, false);
+
+  const events = await ask(s, 'Q1: How do refunds work?');
+  assert.deepEqual(pick(events, 'progress').map((p) => p.text), ['Searching code for "refund"', 'Reading shop-api/routes/orders.js']);
+  const [a1] = pick(events, 'answer');
+  assert.equal(a1.title, 'Refunds');
+  assert.match(a1.session, /^[0-9a-f]{16}$/);
+
+  // 5 follow-ups on same session -> 6th turn only carries the last 4 turns
+  let ses = a1.session;
+  for (const q of ['Q2', 'Q3', 'Q4', 'Q5', 'Q6']) {
+    const [ans] = pick(await ask(s, q, ses), 'answer');
+    assert.equal(ans.session, ses);
+  }
+
+  const flowRes = await fetch(s.base + '/api/ask', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-floorplan-token': s.token },
+    body: JSON.stringify({ question: 'Trace refunds', mode: 'flow' }),
+  });
+  assert.match(await flowRes.text(), /event: answer/);
+
+  const calls = s.calls();
+  const first = calls[0];
+  assert.ok(first.args.includes('--no-session'));
+  assert.ok(first.args.includes('--no-extensions'));
+  assert.ok(first.args.includes('--no-mcp'));
+  assert.ok(first.args.includes('--no-skills'));
+  assert.ok(first.args.includes('--no-prompt-templates'));
+  assert.ok(first.args.includes('--no-themes'));
+  assert.ok(first.args.includes('--no-context-files'));
+  assert.ok(first.args.includes('--no-approve'));
+  assert.equal(first.args[first.args.indexOf('--tools') + 1], 'read,grep,find,ls');
+  assert.ok(!first.args.includes('-'), 'never pass bare - positional argument');
+  assert.match(first.args[first.args.indexOf('--append-system-prompt') + 1], /\.cache[/\\]ask-instructions\.txt$/);
+  assert.match(first.instructions, /Map overview snapshot:/);
+  assert.doesNotMatch(first.instructions, /node floorplan\/query\.mjs/);
+  assert.doesNotMatch(first.input, /Earlier in this conversation/);
+
+  // 6th call carries Q2..Q5 (last 4 turns), dropping Q1
+  assert.doesNotMatch(calls[5].input, /Q1: How do refunds work/);
+  assert.match(calls[5].input, /Q: Q2/);
+  assert.match(calls[5].input, /Q: Q5/);
+
+  // Exit-0 error stopReason must still fail explicitly
+  const [signedOut] = pick(await ask(s, 'SIGNED-OUT'), 'failure');
+  assert.equal(signedOut.code, 'not_logged_in');
+  const [rateLimited] = pick(await ask(s, 'RATE-LIMITED'), 'failure');
+  assert.equal(rateLimited.code, 'rate_limited');
+});
+
+test('Pi .cmd shims resolve to pi-launcher.js and both @earendil-works and @mariozechner npm entries', async () => {
+  const launcherDir = path.join(root, 'pi-launcher-shim');
+  fs.mkdirSync(launcherDir, { recursive: true });
+  fs.writeFileSync(path.join(launcherDir, 'pi.cmd'), '@echo off\r\n');
+  fs.writeFileSync(path.join(launcherDir, 'pi-launcher.js'), fs.readFileSync(path.join(FAKE, 'fake-pi.mjs')));
+  const s1 = await serve({ FLOORPLAN_PI: path.join(launcherDir, 'pi.cmd') });
+  assert.equal(s1.page.engine, 'pi');
+  assert.equal(s1.page.cli, true);
+
+  for (const entry of [
+    ['@earendil-works', 'pi-coding-agent', 'dist', 'bundle', 'cli.js'],
+    ['@mariozechner', 'pi-coding-agent', 'dist', 'cli.js'],
+  ]) {
+    const npmDir = path.join(root, 'pi-npm-' + entry[0].replace('@', ''));
+    const target = path.join(npmDir, 'node_modules', ...entry);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(path.join(npmDir, 'pi.cmd'), '@echo off\r\n');
+    fs.writeFileSync(target, fs.readFileSync(path.join(FAKE, 'fake-pi.mjs')));
+    const s2 = await serve({ FLOORPLAN_PI: path.join(npmDir, 'pi.cmd') });
+    assert.equal(s2.page.engine, 'pi', entry[0]);
+    assert.equal(s2.page.cli, true, entry[0]);
+  }
+});
