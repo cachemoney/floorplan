@@ -2,10 +2,9 @@
 
 ## Unreleased
 
-- **GitHub Copilot CLI support:** Added root `plugin.json` (Agent Plugins 1.0) and `.github/plugin/marketplace.json`, automatic Copilot Builder Agent detection, single-subprocess piped-`stdin` Ask and Flow execution (`--sync-session=off`, `--resume`), `#5692` redacted `result.sessionId` handling, `rg` tool progress normalization, and [Floorplan in GitHub Copilot](docs/copilot.md).
-- **Pi support:** Added Pi package metadata (`package.json` `keywords: ["pi-package"]`, `pi: { skills: ["./skills"] }`), automatic Pi Builder Agent detection, ephemeral read-only Ask and Flow execution (`pi -p --mode json --no-session --tools read,grep,find,ls`), cached instructions files, 4-turn follow-up context, exit-0 error stop-reason handling, `pi-launcher.js` / dual npm shim resolution, and [Floorplan in Pi](docs/pi.md).
-- **OpenCode support:** Added automatic OpenCode Builder Agent detection, headless read-only Ask and Flow execution via a dynamically injected `floorplan_ask` agent (`OPENCODE_CONFIG_CONTENT`, `--standalone --archived`), `provider.auth`/`provider.quota` failure classification, Skill-Only Install instructions, and [Floorplan in OpenCode](docs/opencode.md).
-- **Google Antigravity (`agy`) support:** Added a native `.antigravity-plugin/plugin.json` manifest, automatic Antigravity Builder Agent detection, headless read-only Ask/Flow/Blueprint Change execution via `agy`, `--agy`/`FLOORPLAN_AGY` overrides, a pure-data Agent Registry (`skills/floorplan/assets/agents.mjs`), Skill-Only `--skill` checksum verification, and [Floorplan in Antigravity](docs/antigravity.md).
+- **Works in Google Antigravity, OpenCode, Pi, and standalone GitHub Copilot CLI:** Floorplan now detects which coding agent built your map and runs the map's Ask bar and guided flows read-only through whichever CLI is installed (`claude`, `codex`, `agy`, `opencode`, `pi`, or `copilot`), with plain-language guides for each setup ([Antigravity](docs/antigravity.md), [OpenCode](docs/opencode.md), [Pi](docs/pi.md), [GitHub Copilot](docs/copilot.md)).
+- **Blueprint edits on the map in Antigravity:** Just like Claude Code and Codex, Antigravity supports changing a blueprint directly from the Ask bar with automatic checks and **Undo**; OpenCode, Pi, and GitHub Copilot offer copy-ready prompts instead.
+- **Checksums for Skill-Only Installs:** `tools/checksums.mjs --check <folder>` now verifies standalone skill folders automatically (or with `--skill`).
 
 ## 0.11.0 (2026-11-16)
 

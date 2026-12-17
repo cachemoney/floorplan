@@ -35,7 +35,7 @@ node floorplan/serve.mjs
 
 The map's Ask bar runs your own Antigravity CLI (`agy`) headlessly in plan mode with a static read-only settings file (`floorplan/.cache/antigravity-settings.json`) that allows file reads (`read_file(*)`) while blocking file writes (`write_file(*)`), shell commands (`command(*)`), MCP tool calls (`mcp(*)`), URL access, and reads of the map's own generated HTML/server/cache files. Follow-up questions stay on the same conversation thread (`--conversation <id>`).
 
-The server uses whichever coding agent built the map, and falls back in order (`claude`, `codex`, `antigravity`) if that CLI isn't installed. To force Antigravity:
+The server uses whichever coding agent built the map, and falls back in order (`claude`, `codex`, `antigravity`, `opencode`, `pi`, `copilot`) if that CLI isn't installed. To force Antigravity:
 
 ```bash
 node floorplan/serve.mjs --engine antigravity

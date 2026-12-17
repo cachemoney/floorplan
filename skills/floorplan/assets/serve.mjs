@@ -472,6 +472,9 @@ function claudeRun(body, mode) {
 // Codex: `codex exec` in its read-only sandbox, answering in the schema. Runs are ephemeral (nothing lands
 // in the person's Codex history), so a follow-up carries the last few questions and answers with it.
 const convos = new Map();
+function recordConvoTurn(session, turns, question, answer) {
+  convos.set(session, [...turns, { q: question.slice(0, 500), a: String(answer || '').slice(0, 1500) }].slice(-4));
+}
 function codexRun(body, mode) {
   const session = convos.has(body.session) ? body.session : crypto.randomBytes(8).toString('hex');
   const turns = convos.get(session) || [];
@@ -491,7 +494,7 @@ function codexRun(body, mode) {
       if (ev.type === 'turn.failed') out.fail(String(ev.error?.message || error || 'Codex reported an error'));
       if (ev.type === 'turn.completed') {
         const a = parseAnswer({ result: last });
-        convos.set(session, [...turns, { q: question.slice(0, 500), a: String(a.answer || '').slice(0, 1500) }].slice(-4));
+        recordConvoTurn(session, turns, question, a.answer);
         out.answer({ ...a, session });
       }
     },
@@ -530,8 +533,9 @@ function antigravityRun(body, mode) {
       const r = (ev.result && typeof ev.result === 'object') ? ev.result : ev;
       const structured = r.structured_output ?? ev.structured_output;
       const response = typeof (r.response ?? ev.response) === 'string' ? (r.response ?? ev.response) : '';
-      if (Array.isArray(r.denied_actions) && r.denied_actions.length > 0 && !structured && !response.trim()) {
-        const names = r.denied_actions.map((d) => d.display_name || d.action || 'tool').join(', ');
+      const denied = r.denied_actions ?? ev.denied_actions;
+      if (Array.isArray(denied) && denied.length > 0 && !structured && !response.trim()) {
+        const names = denied.map((d) => d.display_name || d.action || 'tool').join(', ');
         lastErr = `Antigravity blocked a tool call (${names})`;
         out.fail(lastErr);
         return;
@@ -641,6 +645,11 @@ function piRun(body, mode) {
     if (Array.isArray(content)) return content.filter((b) => b?.type === 'text' && b.text).map((b) => b.text).join('');
     return '';
   };
+  const emitAnswer = (out) => {
+    const a = parseAnswer({ result: lastText });
+    recordConvoTurn(session, turns, question, a.answer);
+    out.answer({ ...a, session });
+  };
   return {
     args,
     input: `${earlier}${question}`,
@@ -658,21 +667,13 @@ function piRun(body, mode) {
         }
       }
       if (ev.type === 'agent_end' || ev.type === 'agent_settled') {
-        if (lastErr && !lastText.trim()) { out.fail(lastErr); return; }
         if (lastErr) { out.fail(lastErr); return; }
-        if (!lastText.trim()) return;
-        const a = parseAnswer({ result: lastText });
-        convos.set(session, [...turns, { q: question.slice(0, 500), a: String(a.answer || '').slice(0, 1500) }].slice(-4));
-        out.answer({ ...a, session });
+        if (lastText.trim()) emitAnswer(out);
       }
     },
     onClose(code, out) {
       if (lastErr) out.fail(lastErr);
-      else if (code === 0 && lastText.trim()) {
-        const a = parseAnswer({ result: lastText });
-        convos.set(session, [...turns, { q: question.slice(0, 500), a: String(a.answer || '').slice(0, 1500) }].slice(-4));
-        out.answer({ ...a, session });
-      }
+      else if (code === 0 && lastText.trim()) emitAnswer(out);
     },
     lastError: () => lastErr,
   };

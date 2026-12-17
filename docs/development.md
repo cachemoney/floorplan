@@ -19,21 +19,21 @@ package.json           test script and Pi package metadata (`"pi": { "skills": [
 .agents/plugins/
   marketplace.json     this repo as a Codex marketplace
 skills/floorplan/
-  SKILL.md             the workflow Claude and Codex follow
+  SKILL.md             the workflow the coding agent follows
   agents/openai.yaml   how Codex lists the skill
   workflow.json        the same steps as SKILL.md, as data, for running without an agent session
-  references/          formats and style guides Claude reads while working
+  references/          formats and style guides the coding agent reads while working
     schema.md                architecture.json and recent-work.json
     choosing-boundaries.md   how to carve a codebase into a good map
     writing-descriptions.md  plain-language names and descriptions
     blueprint.md             plan.json, for a map planned from a PRD
     frameworks.md            framework-specific scanning notes (HTTP, Firebase, Supabase, Laravel, Serverless, Shopify)
-  scripts/             Node.js, no dependencies; Claude runs these
+  scripts/             Node.js, no dependencies; the coding agent runs these
     status.mjs     is there a map, and how stale is it (runs when the skill loads)
     scan.mjs       repos, files, imports, endpoints, requests → .cache/scan.json
     plan.mjs       a blueprint's plan.json → the same .cache/scan.json
     build.mjs      validate, assign files, connect, Health, screens → graph.json + index.html
-    describe.mjs   worksheets for Claude to name and describe files and endpoints
+    describe.mjs   worksheets for the coding agent to name and describe files and endpoints
     refresh.mjs    incremental update: re-scan, carry over, flag changes, rebuild
     recent.mjs     facts for marking recent work
     open.mjs       start or reuse the map's server, and open the browser

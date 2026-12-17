@@ -39,7 +39,7 @@ The map's Ask bar runs `pi -p --mode json --no-session` with:
 - **Read-only tools only:** `--tools read,grep,find,ls` (no `bash`), plus an inlined map overview snapshot and instructions forbidding reads of generated map HTML/server/cache files.
 - **Isolated context:** `--no-extensions --no-mcp --no-skills --no-prompt-templates --no-themes --no-context-files --no-approve`.
 
-The server uses whichever coding agent built the map, and falls back in order (`claude`, `codex`, `antigravity`, `opencode`, `pi`) if that CLI isn't installed. To force Pi:
+The server uses whichever coding agent built the map, and falls back in order (`claude`, `codex`, `antigravity`, `opencode`, `pi`, `copilot`) if that CLI isn't installed. To force Pi:
 
 ```bash
 node floorplan/serve.mjs --engine pi

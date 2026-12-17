@@ -74,7 +74,7 @@ export const AGENTS = {
     cli: 'Pi',
     bin: 'pi',
     cliFlagAliases: [],
-    versionPattern: /\bpi\b|^\d+\.\d+\.\d+/i,
+    versionPattern: /\bpi\b/i,
     docs: 'https://pi.dev',
     signIn: 'Run <code>pi</code> in a terminal (or use <code>/login</code>) to sign in, then ask again.',
     scrubEnv: [
@@ -122,28 +122,7 @@ export const VIEWER_AGENTS = Object.fromEntries(
   ])
 );
 
-const ALL_SCRUB_PATTERNS = [
-  ...AGENTS.claude.scrubEnv,
-  ...AGENTS.codex.scrubEnv,
-  // Planned harness nested-session/override vars (user auth/config dirs preserved explicitly)
-  /^OPENCODE$/,
-  /^OPENCODE_SESSION_ID$/,
-  /^OPENCODE_PASSWORD$/,
-  /^OPENCODE_SERVER_PASSWORD$/,
-  /^OPENCODE_CONFIG/,
-  /^OPENCODE_CLIENT$/,
-  /^OPENCODE_PTY_/,
-  /^PI_SESSION_ID$/,
-  /^PI_SESSION_FILE$/,
-  /^PI_PROVIDER$/,
-  /^PI_MODEL$/,
-  /^PI_REASONING_LEVEL$/,
-  /^PI_CODING_AGENT$/,
-  /^ANTIGRAVITY_(AGENT|CONVERSATION_ID|ROOT_CONVERSATION_ID|TRAJECTORY_ID|LS_ADDRESS|LS_VERSION|CSRF_TOKEN|PROJECT_ID|APP_DATA_DIR|AGENTAPI_EXE|SOURCE_METADATA)$/,
-  /^COPILOT_(CLI|ALLOW_ALL|ASSISTED_APPROVAL|PLAN_THEN_AUTOPILOT)$/,
-  /^AGENT$/,
-  /^AI_AGENT$/,
-];
+const SHARED_SCRUB_PATTERNS = [/^AGENT$/, /^AI_AGENT$/];
 
 /**
  * Display name for the CLI answering questions on the map: its usual name, or, when --version
@@ -165,7 +144,7 @@ export function scrubAgentEnv(env = process.env) {
   const out = { ...env };
   const patterns = [
     ...Object.values(AGENTS).flatMap((a) => a.scrubEnv || []),
-    ...ALL_SCRUB_PATTERNS,
+    ...SHARED_SCRUB_PATTERNS,
   ];
   for (const key of Object.keys(out)) {
     if (patterns.some((re) => re.test(key))) delete out[key];

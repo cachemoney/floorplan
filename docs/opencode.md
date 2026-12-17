@@ -54,7 +54,7 @@ The map's Ask bar runs `opencode run --standalone --format json --archived --age
 - `mcp.use`, `skill.use`, `plugin.use`, and `websearch.use` are denied.
 - Follow-ups resume cleanly via `--archived --session <id>` without cluttering your active session list.
 
-The server uses whichever coding agent built the map, and falls back in order (`claude`, `codex`, `antigravity`, `opencode`) if that CLI isn't installed. To force OpenCode:
+The server uses whichever coding agent built the map, and falls back in order (`claude`, `codex`, `antigravity`, `opencode`, `pi`, `copilot`) if that CLI isn't installed. To force OpenCode:
 
 ```bash
 node floorplan/serve.mjs --engine opencode
