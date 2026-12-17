@@ -197,6 +197,16 @@ const ENGINE_SPECS = {
     }),
     run: codexRun,
   },
+  antigravity: {
+    name: 'Antigravity', structured: true, toolMode: 'files', schemaFile: 'raw', instructionsFile: false,
+    find: () => resolveCli(given('antigravity', 'agy') || [
+      ...which('agy'),
+      ...(process.platform === 'win32'
+        ? [path.join(process.env.LOCALAPPDATA || '', 'agy', 'bin', 'agy.exe')]
+        : [path.join(HOME, '.local', 'bin', 'agy')]),
+    ]),
+    run: antigravityRun,
+  },
 };
 const ENGINES = Object.fromEntries(
   ENGINE_ORDER.filter((id) => ENGINE_SPECS[id]).map((id) => [
@@ -219,6 +229,7 @@ if (cli) { try { version = execFileSync(cli.cmd, [...cli.args, '--version'], { e
 
 // The page, the graph, and the instructions and answer schema (from query.mjs's inlined graph-query
 // code). Loaded at start and again whenever the map is rebuilt.
+const antigravitySettingsFile = path.join(here, '.cache', 'antigravity-settings.json');
 const inject = `<script>window.FLOORPLAN_SERVER=${scriptJson({ token, cli: !!cli, engine, want, version, model: model || null, change: canChange, editor })};</script>`;
 let page, G, core, MODES;
 function load() {
@@ -239,7 +250,7 @@ function load() {
     flow: { instructions: core.floorplanFlowInstructions(G, toolMode), schema: core.FLOORPLAN_FLOW_SCHEMA, file: path.join(here, '.cache', 'flow-schema.json'), instructionsFile: path.join(here, '.cache', 'flow-instructions.txt') },
     ...(G.meta?.blueprint && canChange ? { change: { instructions: core.floorplanChangeInstructions(G, toolMode), schema: core.FLOORPLAN_CHANGE_SCHEMA, file: path.join(here, '.cache', 'change-schema.json'), instructionsFile: path.join(here, '.cache', 'change-instructions.txt') } } : {}),
   };
-  if (spec?.schemaFile || spec?.instructionsFile) fs.mkdirSync(path.join(here, '.cache'), { recursive: true });
+  if (spec?.schemaFile || spec?.instructionsFile || engine === 'antigravity') fs.mkdirSync(path.join(here, '.cache'), { recursive: true });
   if (spec?.schemaFile) {
     for (const m of Object.values(MODES)) {
       fs.writeFileSync(m.file, JSON.stringify(spec.schemaFile === 'raw' ? m.schema : strict(m.schema)));
@@ -247,6 +258,27 @@ function load() {
   }
   if (spec?.instructionsFile) {
     for (const m of Object.values(MODES)) fs.writeFileSync(m.instructionsFile, m.instructions);
+  }
+  if (engine === 'antigravity') {
+    fs.writeFileSync(antigravitySettingsFile, JSON.stringify({
+      toolPermission: 'request-review',
+      enableTerminalSandbox: false,
+      permissions: {
+        allow: ['read_file(*)'],
+        deny: [
+          'write_file(*)',
+          'command(*)',
+          'mcp(*)',
+          'read_url(*)',
+          'execute_url(*)',
+          'download_url(*)',
+          'read_file(floorplan/index.html)',
+          'read_file(floorplan/serve.mjs)',
+          'read_file(floorplan/page-safety.mjs)',
+          'read_file(floorplan/.cache/**)',
+        ],
+      },
+    }, null, 2));
   }
 }
 /** OpenAI structured outputs want every property required and nothing extra; optional lists just come back empty. */
@@ -419,6 +451,55 @@ function codexRun(body, mode) {
       }
     },
     lastError: () => error,
+  };
+}
+// Antigravity: `agy -p= --mode plan` with stream-json NDJSON stdin/stdout and static read-only settings.
+function antigravityRun(body, mode) {
+  const args = [
+    ...cli.args, '-p=', '--mode', 'plan',
+    '--input-format', 'stream-json', '--output-format', 'stream-json',
+    '--disable-slash-commands', '--settings', antigravitySettingsFile,
+    '--json-schema', mode.file,
+  ];
+  if (body.session) args.push('--conversation', String(body.session));
+  if (model) args.push('--model', model);
+  const question = String(body.question || '').slice(0, 4000);
+  const content = `${mode.instructions}\n\nThe question:\n${question}`;
+  let conversationId = '';
+  let lastErr = '';
+  return {
+    args,
+    input: JSON.stringify({ event: 'user', message: { content } }) + '\n',
+    onEvent(ev, out) {
+      const kind = ev.event || ev.type;
+      if (kind === 'init' && (ev.conversation_id || ev.init?.conversation_id)) {
+        conversationId = String(ev.conversation_id || ev.init.conversation_id);
+      }
+      if (kind === 'step_update') {
+        const su = ev.step_update || ev;
+        if (su.tool_name && (!su.state || su.state === 'ACTIVE')) {
+          out.progress(describeTool(su.tool_name, su.tool_info?.parameters || {}));
+        }
+      }
+      if (kind !== 'result') return;
+      const r = (ev.result && typeof ev.result === 'object') ? ev.result : ev;
+      const structured = r.structured_output ?? ev.structured_output;
+      const response = typeof (r.response ?? ev.response) === 'string' ? (r.response ?? ev.response) : '';
+      if (Array.isArray(r.denied_actions) && r.denied_actions.length > 0 && !structured && !response.trim()) {
+        const names = r.denied_actions.map((d) => d.display_name || d.action || 'tool').join(', ');
+        lastErr = `Antigravity blocked a tool call (${names})`;
+        out.fail(lastErr);
+        return;
+      }
+      if (r.status === 'ERROR' || r.is_error || ev.is_error) {
+        lastErr = String(r.error?.message || r.error || r.response || ev.error?.message || 'Antigravity reported an error');
+        out.fail(lastErr);
+        return;
+      }
+      const ans = parseAnswer(structured ? { structured_output: structured } : { result: response });
+      out.answer({ ...ans, session: r.conversation_id || ev.conversation_id || conversationId || body.session || undefined });
+    },
+    lastError: () => lastErr,
   };
 }
 const CLOSED = Symbol('closed'); // the browser went away mid-request

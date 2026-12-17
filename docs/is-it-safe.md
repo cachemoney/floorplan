@@ -29,7 +29,7 @@ Asking questions on the map runs your supported coding agent CLI, which talks to
 |---|---|---|
 | `git` | scan | Read-only: which files are tracked, the current branch and commit, what changed since the last map |
 | `where` (Windows) or `which` | starting the map's server | Finding a supported coding agent CLI |
-| Registered agent CLIs (`claude`, `codex`) | when you ask a question on the map | Answering it, read-only: `claude -p` limited to reading files and Floorplan's lookup script, or `codex exec --sandbox read-only` |
+| Registered agent CLIs (`claude`, `codex`, `agy`) | when you ask a question on the map | Answering it, read-only: `claude -p` limited to reading files and Floorplan's lookup script, `codex exec --sandbox read-only`, or `agy` in plan mode with static read-only permissions |
 | `node` | throughout | Running Floorplan's own scripts |
 | `cmd /c start`, `open` or `xdg-open` | opening the map | Opening the map's local address in your browser |
 
@@ -91,6 +91,7 @@ node floorplan-check/tools/checksums.mjs --check <installed skill folder> --skil
 `<version>` is the version you have (`claude plugin list` or `codex plugin list` shows it). The installed folder is:
 - **Claude Code:** `~/.claude/plugins/cache/floorplan/floorplan/<version>`
 - **Codex:** `~/.codex/plugins/cache/floorplan/floorplan/<version>`
+- **Antigravity:** check your installed plugin folder via `agy plugin list` (or `--skill` for Skill-Only Installs)
 
 It prints either that all files are identical, or which ones changed, are extra or are missing.
 

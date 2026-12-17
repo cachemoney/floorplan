@@ -1,7 +1,7 @@
 // Pure-data Agent Registry shared by Builder Agent detection, map builds, open.mjs,
 // serve.mjs, and the interactive viewer. Zero Node imports: safe to copy alongside the map.
 
-export const ENGINE_ORDER = ['claude', 'codex'];
+export const ENGINE_ORDER = ['claude', 'codex', 'antigravity'];
 
 export const AGENTS = {
   claude: {
@@ -31,6 +31,20 @@ export const AGENTS = {
     signIn: 'Open the Codex app (or run <code>codex login</code> in a terminal) to sign in, then ask again.',
     scrubEnv: [
       /^CODEX_(THREAD_ID|SESSION_ID|TOOL_CALL_ID|CI$|SANDBOX)/,
+    ],
+  },
+  antigravity: {
+    id: 'antigravity',
+    name: 'Antigravity',
+    app: 'Antigravity',
+    cli: 'the Antigravity CLI (agy)',
+    bin: 'agy',
+    cliFlagAliases: ['agy'],
+    versionPattern: /antigravity|agy/i,
+    docs: 'https://antigravity.google/docs',
+    signIn: 'Run <code>agy login</code> in a terminal (or sign in via the Antigravity app), then ask again.',
+    scrubEnv: [
+      /^ANTIGRAVITY_(AGENT|CONVERSATION_ID|ROOT_CONVERSATION_ID|TRAJECTORY_ID|LS_ADDRESS|LS_VERSION|CSRF_TOKEN|PROJECT_ID|APP_DATA_DIR|AGENTAPI_EXE|SOURCE_METADATA)$/,
     ],
   },
   none: {

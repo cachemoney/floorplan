@@ -17,7 +17,7 @@ after(async () => {
 });
 
 /** The sample blueprint, drawn, with its map server answering through the stand-in agent's `replies`. */
-async function served(replies, root) {
+async function served(replies, root, envOverride = { FLOORPLAN_CLAUDE: FAKE }) {
   if (!root) {
     root = makeProject({});
     fs.cpSync(FIXTURE, root, { recursive: true });
@@ -30,7 +30,7 @@ async function served(replies, root) {
   const log = path.join(root, 'fake.log');
   const port = 20000 + Math.floor(Math.random() * 20000);
   const server = spawn(process.execPath, [path.join(root, 'floorplan', 'serve.mjs'), '--port', String(port), '--no-open'], {
-    cwd: root, env: { ...process.env, FLOORPLAN_NO_PROMPTS: '1', FAKE_LOG: log, FAKE_CHANGES: changes, ...noClis(root, { FLOORPLAN_CLAUDE: FAKE }) }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root, env: { ...process.env, FLOORPLAN_NO_PROMPTS: '1', FAKE_LOG: log, FAKE_CHANGES: changes, ...noClis(root, envOverride) }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   servers.push(server);
   const base = await new Promise((resolve, reject) => {
@@ -150,4 +150,26 @@ test('a map of real code cannot be changed this way', async () => {
   const s = await served([withRefunds()], root);
   const [failure] = pick(await s.change('add refunds'), 'failure');
   assert.match(failure.message, /Only a blueprint can be changed from the map/);
+});
+
+test('Antigravity supports Blueprint Change, retry on the same --conversation thread, and Undo', async () => {
+  const broken = withRefunds((p) => { p.endpoints.at(-1).file = 'api/src/routes/refund.ts'; });
+  const fakeAgy = path.join(REPO, 'tests', 'fixtures', 'fake-cli', 'fake-antigravity.mjs');
+  const s = await served([broken, withRefunds()], null, { FLOORPLAN_ANTIGRAVITY: fakeAgy });
+  const events = await s.change('also plan out refunds');
+  assert.deepEqual(pick(events, 'failure'), []);
+  assert.ok(pick(events, 'progress').some((p) => p.text === 'Reading floorplan/plan.json'));
+  assert.ok(pick(events, 'progress').some((p) => p.text === 'Fixing a problem the checks found'));
+  const [answer] = pick(events, 'answer');
+  assert.equal(answer.title, 'Planned out refunds');
+  assert.ok(routeKeys(readGraph(s.root)).includes('POST /api/refunds'));
+
+  const [first, retry] = s.calls();
+  assert.doesNotMatch(first.input, /node floorplan\/query\.mjs/);
+  assert.match(first.input, /floorplan\/plan\.json/);
+  assert.ok(!first.schema.required.includes('followups'));
+  assert.equal(retry.args[retry.args.indexOf('--conversation') + 1], 'agy-conv-1');
+
+  assert.deepEqual(await s.undo(), { ok: true, left: 0 });
+  assert.ok(!routeKeys(readGraph(s.root)).includes('POST /api/refunds'));
 });

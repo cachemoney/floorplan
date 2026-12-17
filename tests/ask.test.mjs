@@ -180,3 +180,67 @@ test('cross-platform .cmd shims resolve to npm JS entries and directories never 
   assert.equal(shimmed.page.cli, true);
   assert.match(shimmed.page.version, /Claude Code/);
 });
+
+test('Antigravity Ask runs headless plan mode with NDJSON stdin, static settings, raw schema, and --conversation follow-ups', async () => {
+  const s = await serve({ FLOORPLAN_ANTIGRAVITY: path.join(FAKE, 'fake-antigravity.mjs') });
+  assert.equal(s.page.engine, 'antigravity');
+  assert.equal(s.page.cli, true);
+  assert.equal(s.page.change, true);
+
+  const events = await ask(s, 'How do refunds work?');
+  assert.deepEqual(pick(events, 'progress').map((p) => p.text), ['Searching code for "refund"', 'Reading shop-api/routes/orders.js']);
+  const [answer] = pick(events, 'answer');
+  assert.equal(answer.title, 'Refunds');
+  assert.equal(answer.session, 'agy-conv-1');
+
+  const follow = await ask(s, 'And then?', answer.session);
+  assert.equal(pick(follow, 'answer')[0].session, 'agy-conv-1');
+
+  // Flow mode also uses 'files' Tool Mode instructions
+  const flowRes = await fetch(s.base + '/api/ask', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-floorplan-token': s.token },
+    body: JSON.stringify({ question: 'Trace refunds', mode: 'flow' }),
+  });
+  assert.match(await flowRes.text(), /event: answer/);
+
+  const [first, second, third] = s.calls();
+  assert.ok(first.args.includes('-p='));
+  assert.equal(first.args[first.args.indexOf('--mode') + 1], 'plan');
+  assert.ok(first.args.includes('--disable-slash-commands'));
+  assert.equal(first.settings.toolPermission, 'request-review');
+  assert.equal(first.settings.enableTerminalSandbox, false);
+  assert.deepEqual(first.settings.permissions.allow, ['read_file(*)']);
+  assert.ok(first.settings.permissions.deny.includes('command(*)'));
+  assert.ok(first.settings.permissions.deny.includes('mcp(*)'));
+  assert.ok(first.settings.permissions.deny.includes('read_file(floorplan/index.html)'));
+  assert.ok(first.settings.permissions.deny.includes('read_file(floorplan/.cache/**)'));
+  // Raw schema: optional fields like steps/followups remain optional (not forced into required)
+  assert.ok(!first.schema.required.includes('steps'));
+  assert.match(first.input, /Map overview snapshot:/);
+  assert.match(first.input, /How do refunds work\?/);
+  assert.equal(second.args[second.args.indexOf('--conversation') + 1], 'agy-conv-1');
+  assert.match(third.input, /Map overview snapshot:/);
+});
+
+test('Antigravity surfaces denied_actions, auth/quota errors, and --agy/FLOORPLAN_AGY alias precedence', async () => {
+  const s = await serve({ FLOORPLAN_ANTIGRAVITY: '', FLOORPLAN_AGY: path.join(FAKE, 'fake-antigravity.mjs') });
+  assert.equal(s.page.engine, 'antigravity');
+
+  const [denied] = pick(await ask(s, 'DENIED-ACTION'), 'failure');
+  assert.match(denied.message, /Bash/);
+
+  const [signedOut] = pick(await ask(s, 'SIGNED-OUT'), 'failure');
+  assert.equal(signedOut.code, 'not_logged_in');
+
+  const [rateLimited] = pick(await ask(s, 'RATE-LIMITED'), 'failure');
+  assert.equal(rateLimited.code, 'rate_limited');
+
+  // Canonical FLOORPLAN_ANTIGRAVITY overrides FLOORPLAN_AGY alias when both are set
+  const canonicalWins = await serve({
+    FLOORPLAN_AGY: path.join(root, 'no-such-cli'),
+    FLOORPLAN_ANTIGRAVITY: path.join(FAKE, 'fake-antigravity.mjs'),
+  });
+  assert.equal(canonicalWins.page.engine, 'antigravity');
+  assert.equal(canonicalWins.page.cli, true);
+});

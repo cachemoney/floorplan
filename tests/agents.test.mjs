@@ -98,7 +98,7 @@ test('VIEWER_AGENTS exposes only viewer-safe display fields without binary or en
 });
 
 test('engineFlagNames lists engine, model, and all registered engine flags', () => {
-  assert.deepEqual(engineFlagNames(), ['engine', 'model', ...ENGINE_ORDER]);
+  assert.deepEqual(engineFlagNames(), ['engine', 'model', ...ENGINE_ORDER, 'agy']);
 });
 
 test('scrubAgentEnv strips nested session vars for all six harnesses while preserving auth and config dirs', () => {
@@ -197,4 +197,22 @@ test("'files' Tool Mode instructions inline a capped overview, forbid generated 
   assert.match(askText, /docs\/prd\.md/);
   assert.match(changeText, /floorplan\/plan\.json/);
   assert.doesNotMatch(changeText, /node floorplan\/query\.mjs/);
+});
+
+test('Antigravity is detected with precedence over CLAUDECODE, labels wrappers, and builds without touching GEMINI.md', () => {
+  assert.equal(detectAgent({}, { ANTIGRAVITY_AGENT: '1' }), 'antigravity');
+  assert.equal(detectAgent({}, { CLAUDECODE: '1', ANTIGRAVITY_CONVERSATION_ID: 'conv-1' }), 'antigravity');
+  assert.equal(cliLabel('antigravity', '1.5.31'), 'the Antigravity CLI (agy)');
+  assert.equal(cliLabel('antigravity', 'agy 1.5.31'), 'the Antigravity CLI (agy)');
+  assert.equal(cliLabel('antigravity', 'othertool 1.0.0'), 'othertool, found as the agy command');
+
+  const root = shopApp();
+  try {
+    run('scan.mjs', root);
+    const out = run('build.mjs', root, '--agent', 'antigravity');
+    assert.equal(readGraph(root).meta.agent, 'antigravity');
+    assert.match(out, /AGENT {2}Antigravity/);
+    assert.ok(!fs.existsSync(path.join(root, 'CLAUDE.local.md')), 'no CLAUDE.local.md');
+    assert.ok(!fs.existsSync(path.join(root, 'GEMINI.md')), 'no GEMINI.md');
+  } finally { cleanup(root); }
 });
