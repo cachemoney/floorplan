@@ -41,7 +41,11 @@ function find(re) {
 test('the plugin is only a skill: no hooks, MCP servers or commands that run on their own', () => {
   // .claude/ is the maintainer's own local settings, ignored by git
   const all = allFiles(REPO).filter((f) => !f.startsWith('.claude/'));
-  assert.deepEqual(all.filter((f) => /(^|\/)(hooks\.json|\.mcp\.json|\.lsp\.json)$/.test(f) || /(^|\/)hooks\//.test(f)), [], `no hooks or MCP/LSP servers. ${UPDATE}`);
+  assert.deepEqual(
+    all.filter((f) => /(^|\/)(hooks\.json|\.mcp\.json|mcp\.json|mcp_config\.json|\.lsp\.json|lsp\.json)$/.test(f) || /(^|\/)(hooks|extensions|\.opencode\/plugins|com\.github\.copilot\/hooks)\//.test(f)),
+    [],
+    `no hooks, extensions, or MCP/LSP servers. ${UPDATE}`,
+  );
   // documentationUrl, privacyPolicyUrl and supportUrl are only links, shown on the Claude plugin directory listing
   assert.deepEqual(Object.keys(json('.claude-plugin/plugin.json')).sort(), ['author', 'description', 'documentationUrl', 'homepage', 'keywords', 'license', 'name', 'privacyPolicyUrl', 'repository', 'supportUrl', 'version'], `Claude Code manifest: nothing beyond the skill. ${UPDATE}`);
   assert.deepEqual(Object.keys(json('.codex-plugin/plugin.json')).sort(), ['author', 'description', 'homepage', 'interface', 'keywords', 'license', 'name', 'repository', 'requires_local_executor', 'skills', 'version'], `Codex manifest: nothing beyond the skill. ${UPDATE}`);
@@ -179,5 +183,29 @@ test('checksums tell an exact copy of a release from a changed one', async () =>
     assert.equal(diff.ok, false);
     assert.match(diff.out, /Changed:\n {2}skills\/floorplan\/scripts\/build\.mjs/);
     assert.match(diff.out, /Not in the release:\n {2}skills\/floorplan\/scripts\/extra\.mjs/);
+
+    // Skill-Only Install verification (--skill and automatic detection)
+    const skillOnly = path.join(tmp, 'skill-only');
+    fs.cpSync(path.join(REPO, 'skills', 'floorplan'), skillOnly, { recursive: true });
+    const autoSkill = run(skillOnly);
+    assert.ok(autoSkill.ok, autoSkill.out);
+    assert.match(autoSkill.out, /skill files are identical/i);
+    const flagSkill = (() => { try { return { ok: true, out: tool('--check', skillOnly, '--skill') }; } catch (e) { return { ok: false, out: String(e.stdout) }; } })();
+    assert.ok(flagSkill.ok, flagSkill.out);
+    fs.appendFileSync(path.join(skillOnly, 'SKILL.md'), '\n<!-- tampered -->\n');
+    const badSkill = run(skillOnly);
+    assert.equal(badSkill.ok, false);
+    assert.match(badSkill.out, /Changed:\n {2}SKILL\.md/);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('agent registry has zero Node imports and locks the expected CLI binary list', async () => {
+  const regSrc = read(path.join(SKILL, 'assets', 'agents.mjs'));
+  assert.doesNotMatch(regSrc, /from\s+['"]node:|require\(\s*['"]node:/, `agents.mjs must stay pure-data with zero Node imports. ${UPDATE}`);
+  const { AGENTS } = await import(new URL('../skills/floorplan/assets/agents.mjs', import.meta.url));
+  assert.deepEqual(
+    Object.values(AGENTS).map((a) => a.bin).filter(Boolean).sort(),
+    ['claude', 'codex'],
+    `registered binaries changed. ${UPDATE}`,
+  );
 });

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { lib, makeProject, shopApp, run, scanAndBuild, readGraph, cleanup, FAKE_PASSWORD } from './helpers.mjs';
+import { lib, makeProject, shopApp, run, scanAndBuild, readGraph, cleanup, FAKE_PASSWORD, noClis } from './helpers.mjs';
 
 const { findIssues, leakyPublicVar, protectedValue, dismissalFor, withDismissed } = await lib('health.mjs');
 const secrets = (src, p = 'app/config.py', lang = 'python') => findIssues(src, { path: p, category: 'code', lang }).filter((x) => x.k === 'secret');
@@ -146,7 +146,7 @@ before(async () => {
   run('build.mjs', root, '--no-claude-md');
   const port = 20000 + Math.floor(Math.random() * 20000);
   server = spawn(process.execPath, [mapFile('serve.mjs'), '--port', String(port), '--no-open'], {
-    cwd: root, env: { ...process.env, FLOORPLAN_CLAUDE: path.join(root, 'no-such-cli'), FLOORPLAN_CODEX: path.join(root, 'no-such-codex') },
+    cwd: root, env: { ...process.env, ...noClis(root) },
   });
   base = await new Promise((resolve, reject) => {
     let out = '';

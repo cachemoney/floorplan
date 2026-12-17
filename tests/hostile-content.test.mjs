@@ -9,7 +9,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
-import { makeProject, run, readJson, writeJson, readGraph, cleanup, SKILL, lib } from './helpers.mjs';
+import { makeProject, run, readJson, writeJson, readGraph, cleanup, SKILL, lib, noClis } from './helpers.mjs';
 
 const pageSafety = () => import(new URL('../skills/floorplan/assets/page-safety.mjs', import.meta.url));
 const LS = String.fromCharCode(0x2028), PS = String.fromCharCode(0x2029), RLO = String.fromCharCode(0x202e), ZWSP = String.fromCharCode(0x200b);
@@ -47,7 +47,7 @@ async function assertHashesMatch(html) {
 async function startServer(root) {
   const port = 20000 + Math.floor(Math.random() * 20000);
   const server = spawn(process.execPath, [path.join(root, 'floorplan', 'serve.mjs'), '--port', String(port), '--no-open'], {
-    cwd: root, env: { ...process.env, FLOORPLAN_CLAUDE: path.join(root, 'no-such-cli'), FLOORPLAN_CODEX: path.join(root, 'no-such-cli'), FLOORPLAN_NO_PROMPTS: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root, env: { ...process.env, ...noClis(root, { FLOORPLAN_NO_PROMPTS: '1' }) }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   const base = await new Promise((resolve, reject) => {
     let out = '';
@@ -163,7 +163,7 @@ describe('hostile text in every field leaves a page whose data parses and round-
 
   test('the page builder: placeholders in the data are left alone, and code keeps working', async () => {
     const { scriptJson, scriptCode } = await pageSafety();
-    const v = { a: '__FLOORPLAN_TITLE__ <!--__UI_EXTENSIONS__--> /*__FLOORPLAN_DATA__*/null', b: H, c: [1, null, true] };
+    const v = { a: '__FLOORPLAN_TITLE__ <!--__UI_EXTENSIONS__--> /*__FLOORPLAN_AGENTS__*/null /*__FLOORPLAN_DATA__*/null', b: H, c: [1, null, true] };
     assert.deepEqual(JSON.parse(scriptJson(v)), v);
     assert.doesNotMatch(scriptJson(v), /[<>&]/);
     assert.equal(scriptJson(undefined), 'null');

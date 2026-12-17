@@ -5,10 +5,23 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { AGENTS, ENGINE_ORDER } from '../skills/floorplan/assets/agents.mjs';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const SKILL = path.join(REPO, 'skills', 'floorplan');
 export const lib = (name) => import(new URL(`../skills/floorplan/scripts/lib/${name}`, import.meta.url));
+
+/** Env overrides that hide every registered host CLI so server-spawning tests stay isolated. */
+export function noClis(root, overrides = {}) {
+  const missing = path.join(root, 'no-such-cli');
+  const env = { FLOORPLAN_ENGINE: '' };
+  for (const id of ENGINE_ORDER) {
+    for (const name of [id, ...(AGENTS[id]?.cliFlagAliases || [])]) {
+      env[`FLOORPLAN_${name.toUpperCase()}`] = missing;
+    }
+  }
+  return { ...env, ...overrides };
+}
 
 /**
  * Writes `files` ({ 'relative/path': 'contents' }) into a new temp folder. Each folder in `repos`

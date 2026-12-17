@@ -6,16 +6,16 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { shopApp, scanAndBuild, cleanup } from './helpers.mjs';
+import { shopApp, scanAndBuild, cleanup, noClis } from './helpers.mjs';
 
 let root, server, base, token;
 before(async () => {
   root = shopApp();
   scanAndBuild(root);
   const port = 20000 + Math.floor(Math.random() * 20000);
-  // no Claude Code or Codex CLI and no waitlist card: this only exercises the server itself
+  // no host agent CLI and no waitlist card: this only exercises the server itself
   server = spawn(process.execPath, [path.join(root, 'floorplan', 'serve.mjs'), '--port', String(port), '--no-open'], {
-    cwd: root, env: { ...process.env, FLOORPLAN_CLAUDE: path.join(root, 'no-such-cli'), FLOORPLAN_CODEX: path.join(root, 'no-such-cli'), FLOORPLAN_NO_PROMPTS: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root, env: { ...process.env, ...noClis(root, { FLOORPLAN_NO_PROMPTS: '1' }) }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   base = await new Promise((resolve, reject) => {
     let out = '';

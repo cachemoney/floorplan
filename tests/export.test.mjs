@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
-import { shopApp, run, readJson, writeJson, cleanup, FAKE_PASSWORD } from './helpers.mjs';
+import { shopApp, run, readJson, writeJson, cleanup, FAKE_PASSWORD, noClis } from './helpers.mjs';
 
 const TOKEN_IN_REMOTE = 'ghp-not-a-real-token-1234';
 let root, server, base, token;
@@ -35,7 +35,7 @@ before(async () => {
 
   const port = 20000 + Math.floor(Math.random() * 20000);
   server = spawn(process.execPath, [serveJs(), '--port', String(port), '--no-open'], {
-    cwd: root, env: { ...process.env, FLOORPLAN_CLAUDE: path.join(root, 'no-such-cli'), FLOORPLAN_CODEX: path.join(root, 'no-such-cli'), FLOORPLAN_NO_PROMPTS: '1' }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root, env: { ...process.env, ...noClis(root, { FLOORPLAN_NO_PROMPTS: '1' }) }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   base = await new Promise((resolve, reject) => {
     let out = '';

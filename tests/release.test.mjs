@@ -44,11 +44,41 @@ test('the changelog has an entry for this version', () => {
   assert.match(read('CHANGELOG.md'), new RegExp(`^## ${plugin.version.replaceAll('.', '\\.')} \\(\\d{4}-\\d{2}-\\d{2}\\)$`, 'm'));
 });
 
-test('the skill has a name and description, and every file it points to exists', () => {
-  const skill = fs.readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
-  assert.match(skill, /^---\nname: floorplan\ndescription: .{50,}/);
+test('the skill has a name and description, fits harness budgets, and every file it points to exists', () => {
+  const skill = fs.readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+  const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(skill);
+  assert.ok(m, 'SKILL.md has YAML frontmatter and body');
+  const [, front, body] = m;
+  assert.match(front, /^name: floorplan\ndescription: .{50,}/);
+  const descMatch = /^description:\s*"([\s\S]*?)"$/m.exec(front) || /^description:\s*([^\n]+)$/m.exec(front);
+  assert.ok(descMatch, 'SKILL.md has description');
+  assert.ok(descMatch[1].length <= 1024, `SKILL.md description is ${descMatch[1].length} chars (must be <= 1024)`);
+  assert.ok(Buffer.byteLength(body, 'utf8') <= 24000, `SKILL.md body is ${Buffer.byteLength(body, 'utf8')} bytes (must be <= 24000)`);
   for (const [, ref] of skill.matchAll(/\]\((references\/[\w.-]+\.md)/g)) assert.ok(fs.existsSync(path.join(SKILL, ref)), ref);
   for (const [, script] of skill.matchAll(/scripts\/(\w+\.mjs)/g)) assert.ok(fs.existsSync(path.join(SKILL, 'scripts', script)), script);
+});
+
+test('runtime assets have no stale "Claude or Codex" copy', () => {
+  const uiDir = path.join(SKILL, 'assets', 'ui');
+  const files = [
+    path.join(SKILL, 'assets', 'viewer.html'),
+    path.join(SKILL, 'assets', 'serve.mjs'),
+    path.join(SKILL, 'scripts', 'open.mjs'),
+    ...fs.readdirSync(uiDir).filter((n) => n.endsWith('.js')).map((n) => path.join(uiDir, n)),
+  ];
+  for (const f of files) {
+    assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /Claude (?:Code )?or Codex/i, path.relative(REPO, f));
+  }
+});
+
+test('local documentation links in README.md and docs/README.md resolve to existing files', () => {
+  for (const [baseDir, mdPath] of [[REPO, 'README.md'], [path.join(REPO, 'docs'), 'docs/README.md']]) {
+    const md = read(mdPath);
+    for (const [, link] of md.matchAll(/\]\(([^)#\s]+\.md)(?:#[^)]*)?\)/g)) {
+      if (/^https?:\/\//i.test(link)) continue;
+      assert.ok(fs.existsSync(path.resolve(baseDir, link)), `${mdPath} -> ${link}`);
+    }
+  }
 });
 
 test('CHECKSUMS.txt is for this version, so each release ships its fingerprints', () => {

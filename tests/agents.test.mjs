@@ -7,10 +7,14 @@ import path from 'node:path';
 import { lib, shopApp, run, readGraph, readJson, cleanup } from './helpers.mjs';
 
 const { detectAgent, cliLabel } = await lib('agent.mjs');
+const { ENGINE_ORDER, AGENTS: AGENT_REGISTRY, VIEWER_AGENTS, scrubAgentEnv, engineFlagNames } = await import(
+  new URL('../skills/floorplan/assets/agents.mjs', import.meta.url)
+);
 
 test('Codex is recognised by the variables it sets for every command', () => {
   assert.equal(detectAgent({}, { CODEX_THREAD_ID: 'abc' }), 'codex');
   assert.equal(detectAgent({}, { CODEX_SESSION_ID: 'abc' }), 'codex');
+  assert.equal(detectAgent({}, { CLAUDECODE: '1', CODEX_THREAD_ID: 'abc' }), 'codex');
   assert.equal(detectAgent({}, {}), 'claude');
   assert.equal(detectAgent({}, { CLAUDECODE: '1' }), 'claude');
 });
@@ -84,4 +88,113 @@ test("open.mjs names the program that answers questions, even when another one a
   assert.equal(cliLabel('codex', 'othertool v1.2.0'), 'othertool, found as the codex command');
   // text that isn't a program and its version leaves the usual name
   assert.equal(cliLabel('claude', 'unknown'), 'the Claude Code CLI');
+});
+
+test('VIEWER_AGENTS exposes only viewer-safe display fields without binary or env metadata', () => {
+  assert.deepEqual(Object.keys(VIEWER_AGENTS), Object.keys(AGENT_REGISTRY));
+  for (const entry of Object.values(VIEWER_AGENTS)) {
+    assert.deepEqual(Object.keys(entry).sort(), ['app', 'cli', 'docs', 'id', 'name', 'signIn']);
+  }
+});
+
+test('engineFlagNames lists engine, model, and all registered engine flags', () => {
+  assert.deepEqual(engineFlagNames(), ['engine', 'model', ...ENGINE_ORDER]);
+});
+
+test('scrubAgentEnv strips nested session vars for all six harnesses while preserving auth and config dirs', () => {
+  const dirty = {
+    PATH: '/usr/bin',
+    CLAUDECODE: '1',
+    CLAUDE_CODE_SESSION_ID: 's1',
+    CLAUDECODE_ENTRYPOINT: 'cli',
+    CODEX_THREAD_ID: 't1',
+    CODEX_SANDBOX: '1',
+    OPENCODE: '1',
+    OPENCODE_SESSION_ID: 'o1',
+    OPENCODE_CONFIG: '/tmp/oc',
+    OPENCODE_PTY_ID: 'p1',
+    PI_SESSION_ID: 'pi1',
+    PI_CODING_AGENT: '1',
+    PI_CODING_AGENT_DIR: '/home/user/.pi/agent',
+    PI_OFFLINE: '1',
+    ANTIGRAVITY_AGENT: '1',
+    ANTIGRAVITY_CONVERSATION_ID: 'c1',
+    ANTIGRAVITY_ADC_AUTH: '/tmp/adc.json',
+    ANTIGRAVITY_PYTHON: '/usr/bin/python3',
+    COPILOT_CLI: '1',
+    COPILOT_ALLOW_ALL: '1',
+    COPILOT_GITHUB_TOKEN: 'gho_123',
+    GH_TOKEN: 'ghp_123',
+    GITHUB_TOKEN: 'ghs_123',
+    COPILOT_HOME: '/home/user/.copilot',
+    COPILOT_CACHE_HOME: '/home/user/.cache/copilot',
+    AGENT: 'codex',
+    AI_AGENT: 'pi',
+  };
+  const clean = scrubAgentEnv(dirty);
+  assert.equal(clean.PATH, '/usr/bin');
+  assert.equal(clean.PI_CODING_AGENT_DIR, '/home/user/.pi/agent');
+  assert.equal(clean.PI_OFFLINE, '1');
+  assert.equal(clean.ANTIGRAVITY_ADC_AUTH, '/tmp/adc.json');
+  assert.equal(clean.ANTIGRAVITY_PYTHON, '/usr/bin/python3');
+  assert.equal(clean.COPILOT_GITHUB_TOKEN, 'gho_123');
+  assert.equal(clean.GH_TOKEN, 'ghp_123');
+  assert.equal(clean.GITHUB_TOKEN, 'ghs_123');
+  assert.equal(clean.COPILOT_HOME, '/home/user/.copilot');
+  assert.equal(clean.COPILOT_CACHE_HOME, '/home/user/.cache/copilot');
+  for (const removed of [
+    'CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDECODE_ENTRYPOINT',
+    'CODEX_THREAD_ID', 'CODEX_SANDBOX',
+    'OPENCODE', 'OPENCODE_SESSION_ID', 'OPENCODE_CONFIG', 'OPENCODE_PTY_ID',
+    'PI_SESSION_ID', 'PI_CODING_AGENT',
+    'ANTIGRAVITY_AGENT', 'ANTIGRAVITY_CONVERSATION_ID',
+    'COPILOT_CLI', 'COPILOT_ALLOW_ALL',
+    'AGENT', 'AI_AGENT',
+  ]) {
+    assert.equal(clean[removed], undefined, `${removed} should be scrubbed`);
+  }
+});
+
+test("'files' Tool Mode instructions inline a capped overview, forbid generated map artifacts, and include blueprint hints", async () => {
+  const vm = await import('node:vm');
+  const src = fs.readFileSync(new URL('../skills/floorplan/assets/graph-query.js', import.meta.url), 'utf8');
+  const gq = vm.runInNewContext(`${src}; ({ floorplanAskInstructions, floorplanFlowInstructions, floorplanChangeInstructions })`);
+  const nodes = Array.from({ length: 120 }, (_, i) => ({
+    id: `mod${i}`, label: `Module ${i} with a descriptive summary`, kind: 'service',
+    parent: i < 10 ? null : `mod${i % 10}`, summary: 'Handles domain processing and validation steps.',
+  }));
+  const bigGraph = {
+    project: { name: 'BigShop', summary: 'A large monorepo.' },
+    nodes,
+    files: [{ p: 'src/index.js', n: 'mod0', name: 'Entry', d: 'Starts the app.', loc: 20 }],
+    routes: [{ m: 'GET', p: '/health', f: 'src/index.js', name: 'Health', d: 'Checks status.', h: 'health', l: 1 }],
+    links: [],
+    flows: Array.from({ length: 20 }, (_, i) => ({
+      title: `Flow ${i}`, steps: Array.from({ length: 6 }, (_, j) => ({ ref: `n:mod${j}`, note: `Step ${j} performs work across the service.` })),
+    })),
+    recent: {
+      tasks: Array.from({ length: 8 }, (_, i) => ({ title: `Task ${i}`, request: `Request ${i}`, summary: 'Long summary '.repeat(20) })),
+      items: Array.from({ length: 40 }, (_, i) => ({ task: i % 8, id: `n:mod${i}`, note: 'Changed for feature.' })),
+    },
+    meta: { blueprint: { source: 'docs/prd.md' } },
+  };
+  const askText = gq.floorplanAskInstructions(bigGraph, 'files');
+  const flowText = gq.floorplanFlowInstructions(bigGraph, 'files');
+  const changeText = gq.floorplanChangeInstructions(bigGraph, 'files');
+  for (const txt of [askText, flowText]) {
+    assert.match(txt, /BigShop/);
+    assert.match(txt, /floorplan\/index\.html/);
+    assert.match(txt, /floorplan\/serve\.mjs/);
+    assert.match(txt, /floorplan\/page-safety\.mjs/);
+    assert.match(txt, /floorplan\/\.cache\//);
+    assert.doesNotMatch(txt, /node floorplan\/query\.mjs/);
+    const snapMatch = /Map overview snapshot[^\n]*:\n(\{[^\n]+\})/.exec(txt);
+    assert.ok(snapMatch, 'includes serialized overview snapshot');
+    assert.ok(Buffer.byteLength(snapMatch[1], 'utf8') <= 12288, `snapshot must be <= 12288 bytes, got ${Buffer.byteLength(snapMatch[1], 'utf8')}`);
+    assert.match(snapMatch[1], /truncated/);
+  }
+  assert.match(askText, /floorplan\/plan\.json/);
+  assert.match(askText, /docs\/prd\.md/);
+  assert.match(changeText, /floorplan\/plan\.json/);
+  assert.doesNotMatch(changeText, /node floorplan\/query\.mjs/);
 });

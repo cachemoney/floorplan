@@ -21,6 +21,7 @@ skills/floorplan/
     choosing-boundaries.md   how to carve a codebase into a good map
     writing-descriptions.md  plain-language names and descriptions
     blueprint.md             plan.json, for a map planned from a PRD
+    frameworks.md            framework-specific scanning notes (HTTP, Firebase, Supabase, Laravel, Serverless, Shopify)
   scripts/             Node.js, no dependencies; Claude runs these
     status.mjs     is there a map, and how stale is it (runs when the skill loads)
     scan.mjs       repos, files, imports, endpoints, requests → .cache/scan.json
@@ -35,7 +36,8 @@ skills/floorplan/
     viewer.html    the map (template the build fills in)
     ui/            viewer extensions: Theme button, blueprints, glossary, Health, recent work, screens, tour, waitlist card
     graph-query.js shared map lookups (viewer, query.mjs, Ask instructions)
-    serve.mjs      copied into each project's floorplan/ folder; answers through Claude Code or Codex
+    agents.mjs     pure-data Agent Registry (copied next to serve.mjs; zero Node imports)
+    serve.mjs      copied into each project's floorplan/ folder; answers through supported agent CLIs
     page-safety.mjs  the one way data and code go into a page's <script> blocks, and its Content-Security-Policy
                    (used by build.mjs, and copied next to serve.mjs)
     query-cli.mjs  becomes floorplan/query.mjs
@@ -125,7 +127,7 @@ The tests use Node's built-in test runner, so there's nothing to install (`npm t
 | `editor-links.test.mjs` | **Open in editor**: VS Code by default, an editor named or linked in `architecture.json` or on the map's server, paths encoded so they can't break the link, and every setting that isn't an editor's own scheme (scripts, data, web and `file:` links, quotes) refused by the build and the server and ignored by the page |
 | `export.test.mjs` | exporting a copy to share: what's left out by default, the extras when asked, the Export button's endpoint |
 | `phone.test.mjs` | phone and tablet layout: the top bar wraps instead of overflowing, icon-only buttons keep a name, 44 px touch targets, the details sheet that opens when a box is tapped, the zoom buttons in the top row, the folding description and the AI-tool note shown only while asking (checks on the built page, not a real screen) |
-| `ask.test.mjs` | asking through Claude Code or Codex: which one is used, read-only, follow-ups, sign-in errors (stand-in CLIs in `fixtures/fake-cli/`) |
+| `ask.test.mjs` | asking through supported agent CLIs: fallback order, `--engine`, read-only enforcement, follow-ups, sign-in errors, cross-platform shim resolution (stand-in CLIs in `fixtures/fake-cli/`) |
 | `agents.test.mjs` | telling Claude Code from Codex, what a map built by each records and writes, and the name open.mjs gives the program that answers questions (another program answering to the `claude` command is named as itself) |
 | `unattended.test.mjs` | running without an agent session: a small driver follows `workflow.json` through a first map and a refresh with canned answers, using only `--json` and exit codes; the optional plain-language step (reworded, left alone, rejected for changing more than wording, or failed, with the map completing every time); nothing written outside `floorplan/`, a map that names no agent, git failures that fail loudly, the workflow file's names and schemas, `maskSecrets` as a stable export, and no change without unattended mode |
 | `read-only-install.test.mjs` | a skill whose files are read-only builds a map twice, and the files it puts next to the map stay writable, including over read-only ones an earlier version left (skips itself where read-only doesn't stop the user writing) |
@@ -147,11 +149,22 @@ Files in `skills/floorplan/assets/ui/` are inlined into every map, in name order
 - `modal`, `toast`, `store` (settings for this browser; `store.persistent` is false when the browser won't keep them past this visit, and they're held in memory instead);
 - `copy(text)`, which resolves true only when the text was really copied and otherwise shows it to copy by hand, and `openWindow(url)`, which shows the address when the browser blocks a new window. Use these rather than `navigator.clipboard` or `window.open`, so the map behaves in a sandboxed frame too;
 - events (`on('ready' | 'render' | 'panel' | 'technical')`);
-- `exported`, set in an exported copy: leave out anything there that needs Claude, Codex or the map's server.
+- `exported`, set in an exported copy: leave out anything there that needs a coding agent or the map's server.
 
 `20-health.js` and `25-recent.js` are good examples.
 
 ## Adding an agent
+
+### Canonical domain vocabulary
+
+| Term | Code Anchor | Definition |
+|---|---|---|
+| **Agent Registry** | `skills/floorplan/assets/agents.mjs` | Single pure-data catalog of supported harnesses shared by Builder Agent detection, viewer branding, `open.mjs`, and Ask Engine dispatch. |
+| **Builder Agent** | `scripts/lib/agent.mjs` `DETECT` / `graph.json` `meta.agent` | The harness that ran the Floorplan skill to build the map (`claude`, `codex`, `antigravity`, `opencode`, `pi`, `copilot`, or `none`). |
+| **Ask Engine** | `skills/floorplan/assets/serve.mjs` `ENGINES` | The headless, CLI-enforced read-only CLI that answers Ask, Flow, and (when structured) Blueprint Change requests from the map server. |
+| **Tool Mode** | `'cli' \| 'files' \| 'page'` in `skills/floorplan/assets/graph-query.js` | Whether an Ask Engine uses scoped shell access to `node floorplan/query.mjs` (`'cli'`), built-in read-only file/search tools without shell (`'files'`), or browser-injected map tools (`'page'`). |
+| **Structured Engine** | `structured: true` in `ENGINES` | An Ask Engine whose CLI enforces JSON Schema output natively, qualifying it to offer Blueprint Change on the map. |
+| **Full Plugin Install** vs. **Skill-Only Install** | `tools/checksums.mjs --check` | Whole-repo plugin/package installs versus standalone copies of `skills/floorplan/`, defining the two verification modes of `--check` (auto-detected or `--skill`). |
 
 There are two lists, and an agent can be on one or both:
 - **The agent that built the map**, in `scripts/lib/agent.mjs`: an entry in `DETECT` that recognises it from the variables it sets for every command it runs. The map records it, so its prompts name the right agent.

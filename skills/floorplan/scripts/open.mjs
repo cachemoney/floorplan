@@ -2,7 +2,7 @@
 // Show the map to the user after a build or refresh. Reuses this map's server if it's running (open tabs
 // have already reloaded themselves), restarts it if serve.mjs changed, otherwise starts it in the
 // background and opens a browser tab. Prints the URL and how to stop it.
-// usage: node open.mjs [root] [--no-open] [--port N] [--engine claude|codex] [--model M] [--claude PATH] [--codex PATH]
+// usage: node open.mjs [root] [--no-open] [--port N] [--engine claude|codex|antigravity|opencode|pi|copilot] [--model M] [--claude PATH] [--codex PATH] [--antigravity|--agy PATH] [--opencode PATH] [--pi PATH] [--copilot PATH]
 //                      [--editor NAME|LINK]   (the editor "Open in editor" opens, e.g. cursor or "zed://file/{path}:{line}")
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { parseArgs, mapDir, unattendedMode, readJsonFile } from './lib/common.mjs';
 import { editorTemplate } from '../assets/page-safety.mjs';
 import { cliLabel } from './lib/agent.mjs';
+import { AGENTS as AGENT_REGISTRY, engineFlagNames } from '../assets/agents.mjs';
 
 const args = parseArgs(process.argv.slice(2));
 const root = path.resolve(args._[0] || '.');
@@ -47,7 +48,14 @@ function openBrowser(u) {
   const [cmd, a] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', u]] : process.platform === 'darwin' ? ['open', [u]] : ['xdg-open', [u]];
   try { spawn(cmd, a, { stdio: 'ignore', detached: true, windowsHide: true }).unref(); return true; } catch { return false; }
 }
-const hash = crypto.createHash('sha1').update(fs.readFileSync(serveFile)).digest('hex').slice(0, 12);
+const hash = (() => {
+  const h = crypto.createHash('sha1');
+  for (const f of ['serve.mjs', 'page-safety.mjs', 'agents.mjs']) {
+    const p = path.join(dir, f);
+    h.update(fs.existsSync(p) ? fs.readFileSync(p) : '');
+  }
+  return h.digest('hex').slice(0, 12);
+})();
 
 let s = readState();
 let status = s?.pid && alive(s.pid) ? await api(s, '/api/status') : null;
@@ -64,7 +72,8 @@ if (status && (status.hash !== hash || (editor?.template && status.editor !== ed
 }
 
 if (!status) {
-  const pass = ['port', 'engine', 'model', 'claude', 'codex', 'editor'].flatMap((k) => (args[k] ? ['--' + k, String(args[k])] : []));
+  const forward = [...new Set(['port', 'editor', ...engineFlagNames()])];
+  const pass = forward.flatMap((k) => (args[k] ? ['--' + k, String(args[k])] : []));
   if (!args.port && s?.port) pass.push('--port', String(s.port)); // keep the address people have open
   fs.mkdirSync(path.dirname(stateFile), { recursive: true });
   const log = fs.openSync(path.join(dir, '.cache', 'server.log'), 'w');
@@ -72,7 +81,7 @@ if (!status) {
   spawn(process.execPath, [serveFile, '--no-open', '--idle-exit', String(IDLE_MINUTES), ...pass], {
     cwd: root, detached: true, stdio: ['ignore', log, log], windowsHide: true,
   }).unref();
-  // finding the Claude Code or Codex CLI takes a few seconds before the server listens
+  // finding the agent CLI takes a few seconds before the server listens
   for (let i = 0; i < 100; i++) {
     await sleep(200);
     const n = readState();
@@ -93,11 +102,8 @@ else if (args['no-open']) shown = 'not opened in a browser (--no-open): open the
 else shown = openBrowser(s.url) ? 'opened in the browser' : 'could not open a browser: open the URL yourself';
 
 console.log(`FLOORPLAN  ${s.url}  (${shown})`);
-const CLI = {
-  claude: { name: 'the Claude Code CLI', docs: 'https://docs.claude.com/en/docs/claude-code' },
-  codex: { name: 'Codex', docs: 'https://developers.openai.com/codex' },
-};
+const missing = AGENT_REGISTRY[health?.want] || AGENT_REGISTRY.claude;
 console.log(health?.cli
   ? `ASK  works: questions run through ${cliLabel(health.engine, health.version)}${health.version ? ' (' + health.version + ')' : ''}`
-  : `ASK  needs ${(CLI[health?.want] || CLI.claude).name}, which was not found; the map itself works (${(CLI[health?.want] || CLI.claude).docs})`);
+  : `ASK  needs ${missing.cli}, which was not found; the map itself works (${missing.docs})`);
 console.log(`SERVER  runs in the background, updates open tabs when the map is rebuilt, and stops ${IDLE_MINUTES / 60} hours after the last tab closes. Stop it now: node ${rel}/serve.mjs --stop`);

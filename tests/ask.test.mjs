@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { REPO, shopApp, run, cleanup } from './helpers.mjs';
+import { REPO, shopApp, run, cleanup, noClis } from './helpers.mjs';
 
 const FAKE = path.join(REPO, 'tests', 'fixtures', 'fake-cli');
 let root;
@@ -17,7 +17,7 @@ async function serve(env) {
   const log = path.join(root, `fake-${servers.length}.log`);
   const port = 20000 + Math.floor(Math.random() * 20000);
   const server = spawn(process.execPath, [path.join(root, 'floorplan', 'serve.mjs'), '--port', String(port), '--no-open'], {
-    cwd: root, env: { ...process.env, FLOORPLAN_NO_PROMPTS: '1', FLOORPLAN_ENGINE: '', FAKE_LOG: log, ...env }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root, env: { ...process.env, FLOORPLAN_NO_PROMPTS: '1', FAKE_LOG: log, ...noClis(root, env) }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   servers.push(server);
   const base = await new Promise((resolve, reject) => {
@@ -160,4 +160,23 @@ test('on Windows, a Claude Code npm install with only bin/claude.exe is found an
   const s = await serve({ FLOORPLAN_CLAUDE: path.join(npm, 'claude'), FLOORPLAN_CODEX: path.join(root, 'no-such-cli') });
   assert.equal(s.page.engine, 'claude');
   assert.equal(s.page.version, process.version);
+});
+
+test('cross-platform .cmd shims resolve to npm JS entries and directories never match as executables', async () => {
+  const dir = path.join(root, 'shim-test');
+  const cliDir = path.join(dir, 'node_modules', '@anthropic-ai', 'claude-code');
+  fs.mkdirSync(cliDir, { recursive: true });
+  fs.mkdirSync(path.join(dir, 'claude-dir'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'claude.cmd'), '@echo off\r\n');
+  fs.writeFileSync(path.join(cliDir, 'cli.js'), fs.readFileSync(path.join(FAKE, 'fake-claude.mjs')));
+
+  // Passing a directory as FLOORPLAN_CLAUDE must not match; the server sees cli: false
+  const dirOnly = await serve({ FLOORPLAN_CLAUDE: path.join(dir, 'claude-dir'), FLOORPLAN_CODEX: path.join(root, 'no-such-cli') });
+  assert.equal(dirOnly.page.cli, false);
+
+  // Passing a .cmd shim on any OS resolves to node_modules/@anthropic-ai/claude-code/cli.js via node
+  const shimmed = await serve({ FLOORPLAN_CLAUDE: path.join(dir, 'claude.cmd'), FLOORPLAN_CODEX: path.join(root, 'no-such-cli') });
+  assert.equal(shimmed.page.engine, 'claude');
+  assert.equal(shimmed.page.cli, true);
+  assert.match(shimmed.page.version, /Claude Code/);
 });

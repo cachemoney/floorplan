@@ -491,8 +491,8 @@ test('unattended mode leaves a map from before the rename (show-code/) where it 
 // ---------- a map that names no agent ----------
 /** The viewer's agent labels, as the built page works them out (run against a pretend window). */
 function agentLabels(html, { server, agent }) {
-  const code = /const AGENT_ID = [\s\S]*?signIn: 'Run <code>claude<\/code>[^\n]*\n/.exec(html)?.[0];
-  assert.ok(code, 'the page works out its agent labels in one place (const AGENT_ID … const AGENT)');
+  const code = /const AGENTS = [\s\S]*?const AGENT = AGENTS\[AGENT_ID\] \|\| AGENTS\.claude;\n/.exec(html)?.[0];
+  assert.ok(code, 'the page works out its agent labels from the injected AGENTS registry');
   return vm.runInNewContext(code + '\nAGENT', { window: { FLOORPLAN_SERVER: server }, G: { meta: { agent } } });
 }
 

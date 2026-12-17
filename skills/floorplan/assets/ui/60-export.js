@@ -1,5 +1,5 @@
-// Export: a copy of the map to share as one HTML file, for people without Claude or Codex. The map's server
-// (serve.mjs) builds it: the same page without the Ask bar, requests for Claude or Codex, or links into this
+// Export: a copy of the map to share as one HTML file, for sharing without a local server. The map's server
+// (serve.mjs) builds it: the same page without the Ask bar, agent prompts, or links into this
 // computer, plus the extras ticked here. Talks to the viewer only through window.Floorplan.
 (() => {
   const SC = window.Floorplan;
@@ -9,6 +9,7 @@
   if (!S && location.protocol !== 'file:') return;
   const { h } = SC;
   const G = SC.graph;
+  const A = SC.agent || { app: 'your AI coding agent' };
   const PLAN = !!G.meta.blueprint;
   const CMD = 'node floorplan/serve.mjs --export';
 
@@ -56,7 +57,7 @@
       SC.toast(`Downloaded ${name}`);
     } catch (e) {
       err.hidden = false;
-      err.textContent = e.message === 'Failed to fetch' ? 'Couldn’t reach the map’s server. Ask Claude or Codex to open the floorplan again, then try again.' : e.message;
+      err.textContent = e.message === 'Failed to fetch' ? `Couldn’t reach the map’s server. Ask ${A.app} to open the floorplan again, then try again.` : e.message;
     }
   }
 
@@ -64,7 +65,7 @@
     if (!S) {
       SC.modal({
         title: 'Export a copy',
-        html: `<p>Exporting needs the map’s server. Ask Claude or Codex to “export the floorplan”, or run this in the project folder:</p><pre>${h(CMD)}</pre>`,
+        html: `<p>Exporting needs the map’s server. Ask ${h(A.app)} to “export the floorplan”, or run this in the project folder:</p><pre>${h(CMD)}</pre>`,
         actions: [{ label: 'Copy command', primary: true, icon: 'copy', onClick: () => { SC.copy(CMD).then((ok) => { if (ok) SC.toast('Copied'); }); } }],
       });
       return;
