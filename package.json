@@ -1,7 +1,7 @@
 {
   "name": "floorplan",
   "private": true,
-  "description": "Floorplan, a codebase architecture map skill for coding agents. No dependencies: this file declares Pi package metadata and gives `npm test` a home.",
+  "description": "Floorplan, a codebase architecture map skill for coding agents. No dependencies: this file declares Pi package metadata and gives `npm test` and `npm run sandcastle` a home.",
   "license": "MIT",
   "keywords": [
     "pi-package"
@@ -13,6 +13,7 @@
   },
   "engines": { "node": ">=18" },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "sandcastle": "tsx .sandcastle/main.mts"
   }
 }
