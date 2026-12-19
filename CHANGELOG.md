@@ -5,6 +5,7 @@
 - **Works in Google Antigravity, OpenCode, Pi, and standalone GitHub Copilot CLI:** Floorplan now detects which coding agent built your map and runs the map's Ask bar and guided flows read-only through whichever CLI is installed (`claude`, `codex`, `agy`, `opencode`, `pi`, or `copilot`), with plain-language guides for each setup ([Antigravity](docs/antigravity.md), [OpenCode](docs/opencode.md), [Pi](docs/pi.md), [GitHub Copilot](docs/copilot.md)).
 - **Blueprint edits on the map in Antigravity:** Just like Claude Code and Codex, Antigravity supports changing a blueprint directly from the Ask bar with automatic checks and **Undo**; OpenCode, Pi, and GitHub Copilot offer copy-ready prompts instead.
 - **Checksums for Skill-Only Installs:** `tools/checksums.mjs --check <folder>` now verifies standalone skill folders automatically (or with `--skill`).
+- **A project's name can no longer blank the map:** the page is written by filling fixed slots in its template, and the project's name (written by an agent or a person) goes into the browser tab's title before the map's data is added. A name that happened to spell one of those slots, such as `/*__FLOORPLAN_DATA__*/null`, was taken for it: the whole map ended up in the title and the page opened with "No data. Run build.mjs." Every slot is now filled in a single pass over the template, so nothing added to the page is ever read back as a slot, and text like that stays text.
 
 ## 0.11.0 (2026-11-16)
 

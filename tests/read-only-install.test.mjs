@@ -1,5 +1,5 @@
 // A skill installed read-only: some package managers, system-wide installs and locked-down machines install
-// files nobody may write to. The build puts two of the skill's own files next to the map, and those have to stay
+// files nobody may write to. The build puts three of the skill's own files next to the map, and those have to stay
 // replaceable, or the build after it fails. If this fails, anyone with a read-only install can build a map once
 // and never again.
 import { test } from 'node:test';

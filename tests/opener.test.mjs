@@ -12,11 +12,11 @@ import { REPO, SKILL, shopApp, run, cleanup, noClis } from './helpers.mjs';
 
 const FAKE = path.join(REPO, 'tests', 'fixtures', 'fake-cli');
 let root, dir;
-// the server's own address, so a map server already running on the usual port is never touched
+// a port of this test's own, so a map server already running on the usual one is never stopped or reused
+let port;
 const stateFile = () => path.join(dir, '.cache', 'server.json');
 const state = () => JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
-let port;
 
 /** Runs open.mjs on the map without opening a browser. Every CLI installed on this machine is hidden (noClis). */
 function open(...flags) {
@@ -47,7 +47,7 @@ function stop() {
   for (let i = 0; i < 40 && alive(pid); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
   assert.ok(!alive(pid), `the server (${pid}) stopped`);
 }
-const re = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 before(() => {
   root = shopApp();
@@ -67,7 +67,7 @@ test('every engine flag reaches the server it starts: --engine, each engine\'s b
     // only the flag can have found it: every FLOORPLAN_<NAME> variable points at a file that isn't there
     assert.equal((await health()).path, bin, `--${id} is forwarded`);
     assert.equal((await settings()).engine, id, `--engine ${id} is forwarded`);
-    assert.match(out, new RegExp(`^ASK {2}works: questions run through ${re(AGENTS[id].cli)} \\([^\\n]*\\)$`, 'm'), 'the label comes from the Agent Registry');
+    assert.match(out, new RegExp(`^ASK {2}works: questions run through ${escapeRe(AGENTS[id].cli)} \\([^\\n]*\\)$`, 'm'), 'the label comes from the Agent Registry');
   }
   // the short alias for --antigravity, and a model
   stop();
@@ -79,14 +79,14 @@ test('every engine flag reaches the server it starts: --engine, each engine\'s b
 test('when the CLI is missing, the CLI it names and where to read about it come from the Agent Registry', async () => {
   stop();
   const out = open('--engine', 'pi');
-  assert.match(out, new RegExp(`^ASK {2}needs ${re(AGENTS.pi.cli)}, which was not found; the map itself works \\(${re(AGENTS.pi.docs)}\\)$`, 'm'));
+  assert.match(out, new RegExp(`^ASK {2}needs ${escapeRe(AGENTS.pi.cli)}, which was not found; the map itself works \\(${escapeRe(AGENTS.pi.docs)}\\)$`, 'm'));
   const h = await health();
   assert.equal(h.cli, false);
   assert.equal(h.want, 'pi');
   // an engine the registry doesn't know falls back to the agent that built the map
   stop();
   const fallback = open('--engine', 'no-such-engine');
-  assert.match(fallback, new RegExp(`^ASK {2}needs ${re(AGENTS.claude.cli)}, which was not found; the map itself works \\(${re(AGENTS.claude.docs)}\\)$`, 'm'));
+  assert.match(fallback, new RegExp(`^ASK {2}needs ${escapeRe(AGENTS.claude.cli)}, which was not found; the map itself works \\(${escapeRe(AGENTS.claude.docs)}\\)$`, 'm'));
   assert.equal((await health()).want, 'claude');
 });
 
@@ -96,7 +96,7 @@ test('a running server is kept while nothing it depends on changed, and restarte
   const out = open(...flags);
   const first = await status();
   // the address open.mjs printed is the server's, and it is kept across restarts below
-  assert.match(out, new RegExp(`^FLOORPLAN {2}${re(`http://127.0.0.1:${port}`)} `, 'm'));
+  assert.match(out, new RegExp(`^FLOORPLAN {2}${escapeRe(`http://127.0.0.1:${port}`)} `, 'm'));
   assert.equal(state().port, port);
   // the same again: the running server is reused
   open(...flags);

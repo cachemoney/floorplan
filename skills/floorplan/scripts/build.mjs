@@ -631,11 +631,11 @@ const fontCss = [['Inter', 'inter'], ['JetBrains Mono', 'jetbrains-mono']].flatM
   `@font-face{font-family:"${family}";font-style:normal;font-display:swap;font-weight:100 900;unicode-range:${range};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(vendor, 'fonts', `${file}-${subset}-wght-normal.woff2`)).toString('base64')}) format("woff2")}`)).join('\n');
 const graphQuery = fs.readFileSync(path.join(SKILL_DIR, 'assets', 'graph-query.js'), 'utf8');
 // Code goes in through scriptCode and the map's data through scriptJson (assets/page-safety.mjs).
-// Every slot is filled in one pass over the template, so nothing that goes into the page is read back as a
+// Every slot is filled in ONE pass over the template, so nothing that goes into the page is ever read back as a
 // slot of its own. The project's name comes from the map (text an agent or a person wrote) and sits in <title>,
 // ahead of every script: filled in one slot at a time, a name that spelled "/*__FLOORPLAN_AGENTS__*/null" took
 // the registry, and one that spelled "/*__FLOORPLAN_DATA__*/null" took the map itself, leaving a page with no
-// data. The viewer-safe agent registry (assets/agents.mjs) goes in ahead of the data, and the data last.
+// data. The order of the table is not what keeps that safe (the registry is still listed ahead of the data).
 const SLOTS = {
   '/*__GRAPH_QUERY__*/': () => scriptCode(graphQuery),
   '<!--__ELK_SCRIPT__-->': () => elkTag,

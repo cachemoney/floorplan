@@ -12,6 +12,8 @@ import { AGENTS, ENGINE_ORDER } from '../skills/floorplan/assets/agents.mjs';
 import { REPO, shopApp, run, cleanup, noClis } from './helpers.mjs';
 
 const EMAIL = 'dev@example.com';
+// every engine but Claude Code: none of them has a Claude account to read
+const OTHERS = ENGINE_ORDER.filter((id) => id !== 'claude');
 let root, probe, html;
 const servers = [];
 
@@ -76,7 +78,7 @@ test('with the Claude Code CLI answering, "Use my Claude email" reads the accoun
 });
 
 test('with another engine answering, the Claude account is never read, even if the page asks directly', async () => {
-  for (const engine of ['codex', 'antigravity', 'opencode', 'pi', 'copilot']) {
+  for (const engine of OTHERS) {
     const s = await serve(engine);
     assert.equal(s.page.engine, engine, `${engine} is answering`);
     assert.equal(s.page.cli, true, 'a CLI is installed');
@@ -121,7 +123,7 @@ element.found = (sel, markup) => {
 };
 
 /** The card as the built page draws it for a server with these settings, up to its email step. */
-async function emailStep(server, account = { email: EMAIL }) {
+async function emailStep(server) {
   const a = html.indexOf('/* ui/50-cloud.js */');
   assert.ok(a > 0, 'the cloud card is in the built page');
   const calls = [];
@@ -131,7 +133,7 @@ async function emailStep(server, account = { email: EMAIL }) {
     document: { visibilityState: 'visible', head: { appendChild() {} }, body: { appendChild: (c) => body.push(c) }, createElement: () => element(), querySelector: () => null },
     fetch: (url, init) => {
       calls.push({ url, method: init.method, token: init.headers['x-floorplan-token'] });
-      return Promise.resolve({ json: async () => (url.endsWith('/prompt') ? { show: true } : account) });
+      return Promise.resolve({ json: async () => (url.endsWith('/prompt') ? { show: true } : { email: EMAIL }) });
     },
     setInterval: (fn) => { tick = fn; return 1; }, clearInterval() {}, setTimeout() {},
   };
@@ -148,11 +150,11 @@ async function emailStep(server, account = { email: EMAIL }) {
 }
 
 test('the card offers "Use my Claude email" only when the Claude Code CLI is the engine answering', async () => {
-  for (const engine of ['claude', ...Object.keys(AGENTS).filter((id) => id !== 'claude' && id !== 'none')]) {
+  for (const engine of ['claude', ...OTHERS]) {
     const card = await emailStep({ cli: true, engine });
     assert.equal(card.markup.includes('data-claude'), engine === 'claude', `${engine}: the shortcut is ${engine === 'claude' ? 'offered' : 'not offered'}`);
   }
-  // the engine answering decides, not the one the server wanted or the one that built the map
+  // the engine answering decides, not the one the server wanted
   assert.ok(!(await emailStep({ cli: true, engine: 'codex', want: 'claude' })).markup.includes('data-claude'));
   // no CLI to ask: not offered, even for Claude Code
   assert.ok(!(await emailStep({ cli: false, engine: 'claude', want: 'claude' })).markup.includes('data-claude'));
