@@ -180,11 +180,12 @@ describe('hostile text in every field leaves a page whose data parses and round-
 
 // ---------- 1b. text that imitates the page's own placeholders ----------
 
-// The viewer's agent registry goes into the page before the map's data does, and the data goes in last, so text
-// from a repository that spells a placeholder is never taken for the page's own. Were it the other way round, a
-// summary holding "/*__FLOORPLAN_AGENTS__*/null" would have the registry spliced into it: the data would no
-// longer parse, and the page would be left without its registry. (The other placeholders hold <, > or &, which
-// the data never keeps, so these two are the ones that reach the page as written.)
+// build.mjs fills every slot of the template in ONE pass, so text from a repository that spells a slot is never
+// taken for the page's own. Filled in one slot at a time, a project name holding "/*__FLOORPLAN_AGENTS__*/null"
+// went into <title> as written (title escaping leaves those characters alone) and was then taken for the registry,
+// and one holding "/*__FLOORPLAN_DATA__*/null" was taken for the map itself: the page opened with "No data. Run
+// build.mjs." (The other placeholders hold <, > or &, which the data never keeps, so these two are the ones that
+// reach the page as written.)
 describe('text that spells the page\'s own placeholders', () => {
   const AGENTS_SLOT = '/*__FLOORPLAN_AGENTS__*/null', DATA_SLOT = '/*__FLOORPLAN_DATA__*/null';
   const T = `${AGENTS_SLOT} ${DATA_SLOT}`;
@@ -231,10 +232,10 @@ describe('text that spells the page\'s own placeholders', () => {
   async function registryOf(file) {
     const html = fs.readFileSync(file, 'utf8');
     const { graph, blocks } = await dataOf(html);
-    const holding = blocks.filter((b) => b.body.includes('const AGENTS = '));
-    const declared = /\nconst AGENTS = (.*);\n/.exec(holding[0]?.body || '');
+    const holder = blocks.find((b) => b.body.includes('const AGENTS = '));
+    const declared = /\nconst AGENTS = (.*);\n/.exec(holder?.body || '');
     return {
-      graph, blocks, declared: count(html, 'const AGENTS = '),
+      graph, declared: count(html, 'const AGENTS = '),
       json: declared ? declared[1] : null,
       // the placeholders as text, per script: the data block's, and everyone else's put together
       inData: count(blocks.find((b) => b.body.startsWith('window.FLOORPLAN = ')).body, AGENTS_SLOT),

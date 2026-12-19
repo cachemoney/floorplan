@@ -9,7 +9,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { AGENTS, ENGINE_ORDER } from '../skills/floorplan/assets/agents.mjs';
-import { REPO, shopApp, run, cleanup, noClis } from './helpers.mjs';
+import { shopApp, run, cleanup } from './helpers.mjs';
 
 const EMAIL = 'dev@example.com';
 // every engine but Claude Code: none of them has a Claude account to read
@@ -42,7 +42,7 @@ after(async () => {
 
 // ---------- the server ----------
 
-/** Environment where every engine's command name is answered by the stand-in, and `engine` is the one asked for. */
+/** Environment where every engine's command name (and alias) the server looks up is answered by the stand-in, and `engine` is the one asked for. */
 const probeEnv = (engine) => Object.fromEntries([
   ...ENGINE_ORDER.flatMap((id) => [id, ...(AGENTS[id].cliFlagAliases || [])]).map((name) => [`FLOORPLAN_${name.toUpperCase()}`, probe]),
   ['FLOORPLAN_ENGINE', engine],
@@ -53,7 +53,7 @@ async function serve(engine) {
   const log = path.join(root, `probe-${servers.length}.log`);
   const port = 20000 + Math.floor(Math.random() * 20000);
   const server = spawn(process.execPath, [path.join(root, 'floorplan', 'serve.mjs'), '--port', String(port), '--no-open'], {
-    cwd: root, env: { ...process.env, FAKE_LOG: log, ...noClis(root, probeEnv(engine)) }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: root, env: { ...process.env, FAKE_LOG: log, ...probeEnv(engine) }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   servers.push(server);
   const base = await new Promise((resolve, reject) => {
@@ -89,43 +89,47 @@ test('with another engine answering, the Claude account is never read, even if t
 
 // ---------- the page ----------
 
-/** Enough of an element for the card: what a view wrote (innerHTML) decides what querySelector finds. */
+/** The attribute a `[data-x]` selector names, without its "data-" prefix; null for any other selector. */
+const dataAttr = (sel) => /^\[data-([\w-]+)\]$/.exec(sel)?.[1];
+/** Whether the markup holds an element `sel` would find. The card only asks for `[data-x]`, `input` and `.cm`. */
+function inMarkup(sel, markup) {
+  const attr = dataAttr(sel);
+  if (attr) return markup.includes(`data-${attr}`);
+  if (sel === 'input') return markup.includes('<input');
+  if (sel === '.cm') return markup.includes('class="cm"');
+  throw new Error(`the stand-in element doesn't know ${sel}`);
+}
+
+/**
+ * Enough of an element for the card: what a view wrote (innerHTML) decides what querySelector finds. Asking for
+ * the same selector again gives the same stand-in back, so what was set on it (onclick) is still there.
+ */
 function element(markup = '') {
   const found = new Map();
+  const child = (key) => { if (!found.has(key)) found.set(key, element()); return found.get(key); };
   const el = {
     innerHTML: markup, dataset: {}, className: '', id: '', disabled: false, value: '',
     classList: { toggle() {} }, addEventListener() {}, remove() { el.removed = true; }, focus() { el.focused = true; },
     querySelector(sel) {
-      const key = element.found(sel, el.innerHTML);
-      if (!key) return null;
-      if (!found.has(key)) found.set(key, element());
-      return found.get(key);
+      return inMarkup(sel, el.innerHTML) ? child(sel) : null;
     },
+    // one stand-in per element carrying the attribute, each knowing its value (data-use="solo" → dataset.use)
     querySelectorAll(sel) {
-      return [...el.innerHTML.matchAll(new RegExp(`${sel.slice(1, -1)}(?:="([\\w-]*)")?`, 'g'))].map((m) => {
-        const key = `${sel}="${m[1] ?? ''}"`;
-        if (!found.has(key)) found.set(key, element());
-        const child = found.get(key);
-        child.dataset[sel.slice(6, -1)] = m[1] ?? '';
-        return child;
+      const attr = dataAttr(sel);
+      return [...el.innerHTML.matchAll(new RegExp(`data-${attr}(?:="([\\w-]*)")?`, 'g'))].map((m) => {
+        const c = child(`${sel}="${m[1] ?? ''}"`);
+        c.dataset[attr] = m[1] ?? '';
+        return c;
       });
     },
   };
   return el;
 }
-/** Whether `sel` (one thing the card looks for) is in the markup. */
-element.found = (sel, markup) => {
-  const attr = /^\[(data-[\w-]+)\]$/.exec(sel);
-  if (attr) return markup.includes(attr[1]) ? sel : null;
-  if (sel === 'input') return markup.includes('<input') ? sel : null;
-  if (sel === '.cm') return markup.includes('class="cm"') ? sel : null;
-  throw new Error(`the stand-in element doesn't know ${sel}`);
-};
 
 /** The card as the built page draws it for a server with these settings, up to its email step. */
 async function emailStep(server) {
-  const a = html.indexOf('/* ui/50-cloud.js */');
-  assert.ok(a > 0, 'the cloud card is in the built page');
+  const start = html.indexOf('/* ui/50-cloud.js */');
+  assert.ok(start > 0, 'the cloud card is in the built page');
   const calls = [];
   const body = [];
   let tick = null;
@@ -140,7 +144,7 @@ async function emailStep(server) {
   ctx.window = ctx;
   ctx.Floorplan = { h: (s) => String(s), iconI: () => '', state: { flow: null } };
   ctx.FLOORPLAN_SERVER = { token: 'test-token', ...server };
-  vm.runInNewContext(html.slice(a, html.indexOf('</script>', a)), ctx);
+  vm.runInNewContext(html.slice(start, html.indexOf('</script>', start)), ctx);
   ctx.FloorplanCloud.show(); // ask now, instead of after two minutes
   await tick();
   const card = body.at(-1);

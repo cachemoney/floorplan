@@ -630,6 +630,9 @@ const FONT_RANGES = {
 const fontCss = [['Inter', 'inter'], ['JetBrains Mono', 'jetbrains-mono']].flatMap(([family, file]) => Object.entries(FONT_RANGES).map(([subset, range]) =>
   `@font-face{font-family:"${family}";font-style:normal;font-display:swap;font-weight:100 900;unicode-range:${range};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(vendor, 'fonts', `${file}-${subset}-wght-normal.woff2`)).toString('base64')}) format("woff2")}`)).join('\n');
 const graphQuery = fs.readFileSync(path.join(SKILL_DIR, 'assets', 'graph-query.js'), 'utf8');
+// the page's own add-ons (assets/ui), each in its own <script>, in name order
+const uiDir = path.join(SKILL_DIR, 'assets', 'ui');
+const uiScripts = fs.existsSync(uiDir) ? fs.readdirSync(uiDir).filter((n) => n.endsWith('.js')).sort().map((n) => `<script>/* ui/${n} */\n${scriptCode(fs.readFileSync(path.join(uiDir, n), 'utf8'))}</script>`).join('\n') : '';
 // Code goes in through scriptCode and the map's data through scriptJson (assets/page-safety.mjs).
 // Every slot is filled in ONE pass over the template, so nothing that goes into the page is ever read back as a
 // slot of its own. The project's name comes from the map (text an agent or a person wrote) and sits in <title>,
@@ -647,11 +650,9 @@ const SLOTS = {
   '/*__FLOORPLAN_AGENTS__*/null': () => scriptJson(VIEWER_AGENTS),
   '/*__FLOORPLAN_DATA__*/null': (g) => scriptJson(g),
 };
-const SLOT = new RegExp(Object.keys(SLOTS).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+const ANY_SLOT = new RegExp(Object.keys(SLOTS).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
 /** The page for a graph: the template with every slot filled in one pass. */
-const page = (g) => template.replace(SLOT, (slot) => SLOTS[slot](g));
-const uiDir = path.join(SKILL_DIR, 'assets', 'ui');
-const uiScripts = fs.existsSync(uiDir) ? fs.readdirSync(uiDir).filter((n) => n.endsWith('.js')).sort().map((n) => `<script>/* ui/${n} */\n${scriptCode(fs.readFileSync(path.join(uiDir, n), 'utf8'))}</script>`).join('\n') : '';
+const page = (g) => template.replace(ANY_SLOT, (slot) => SLOTS[slot](g));
 // the map on disk (and as serve.mjs serves it): only its own scripts run, and it talks to nothing but its own
 // local server. The copy for the Claude app (--artifact) gets none: the app runs its own code in that page.
 const html = withPolicy(page(graph), 'local');
