@@ -36,6 +36,45 @@ const isAheadOfHead = async (branch: string): Promise<boolean> => {
   await closed;
   return git.exitCode === 0 && Number(count.trim()) > 0;
 };
+// Recorded issue dependencies decide what runs in parallel, not the plan
+// alone: gh is asked directly for each planned issue's recorded blockers,
+// and an issue with a blocker still open is deferred to a later wave —
+// planned again next iteration, once its blockers have merged. The tracker's
+// repo comes from GH_REPO in .sandcastle/.env (the same file the sandboxes
+// get); without it, or when gh cannot answer, the check warns and the plan
+// stands for the issues it could not verify.
+const sandboxEnvFile = await readFile("./.sandcastle/.env", "utf8").catch(
+  () => "",
+);
+const trackerRepo = /^GH_REPO=(.+)$/m.exec(sandboxEnvFile)?.[1]?.trim();
+const openBlockers = async (id: string): Promise<string[] | undefined> => {
+  if (trackerRepo === undefined) {
+    return undefined;
+  }
+  const gh = execFile(
+    "gh",
+    [
+      "issue",
+      "view",
+      id,
+      "--json",
+      "blockedBy",
+      "--jq",
+      '[.blockedBy.nodes[] | select(.state == "OPEN") | .number]',
+    ],
+    { env: { ...process.env, GH_REPO: trackerRepo } },
+  );
+  let out = "";
+  gh.stdout?.on("data", (chunk: Buffer) => {
+    out = `${out}${chunk.toString()}`;
+  });
+  await once(gh, "close");
+  if (gh.exitCode !== 0) {
+    return undefined;
+  }
+  const blockers: unknown = out.trim() === "" ? [] : JSON.parse(out);
+  return Array.isArray(blockers) ? blockers.map((n) => `${n}`) : undefined;
+};
 const MAX_ITERATIONS = 10; // Model per role, declared once so a run's name and its agent can't drift
 // apart. `sandcastle init` fills each from its `--model`; give a role a
 // stronger model by changing its line.
@@ -189,11 +228,46 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
     console.log(`  ${issue.id}: ${issue.title} → ${issue.branch}`);
   }
 
+  // Recorded dependencies outrank the plan: an issue with a recorded
+  // blocker still open is deferred to a later wave, planned again once its
+  // blockers have merged. When every planned issue is blocked the wave
+  // keeps the plan — the plan's all-blocked escape hatch, and dropping
+  // everything would leave the loop nothing to merge and nothing to
+  // unblock. Issues gh could not verify run as planned.
+  const blockersByIssue = await Promise.all(
+    issues.map((issue) => openBlockers(issue.id)),
+  );
+  if (blockersByIssue.some((blockers) => blockers === undefined)) {
+    console.log(
+      "  ⚠ gh could not report every issue's recorded blockers (no GH_REPO in .sandcastle/.env, or gh failed); those issues run as planned",
+    );
+  }
+  const deferred = issues.flatMap((issue, i) => {
+    const blockers = blockersByIssue[i];
+    return blockers !== undefined && blockers.length > 0
+      ? [{ issue, blockers }]
+      : [];
+  });
+  const wave =
+    deferred.length === issues.length
+      ? issues
+      : issues.filter((issue) => !deferred.some((d) => d.issue === issue));
+  for (const { issue, blockers } of deferred) {
+    console.log(
+      `  ⚠ ${issue.id} (${issue.branch}) is blocked by open issue(s) ${blockers.join(", ")}`,
+    );
+  }
+  if (wave === issues && deferred.length > 0) {
+    console.log(
+      "  Every planned issue is blocked by an open one — dispatching the plan anyway, as the only way forward.",
+    );
+  }
+
   // Phase 2: Execute + Review. One sandbox per issue, so the implementer and
   // the reviewer share it. Promise.allSettled keeps one failing pipeline
   // from cancelling the others.
   const settled = await Promise.allSettled(
-    issues.map(async (issue) => {
+    wave.map(async (issue) => {
       const sandbox = await sandcastle.createSandbox({
         branch: issue.branch,
         sandbox: nativeSandbox(),
@@ -239,7 +313,7 @@ for (let iteration = 1; iteration <= MAX_ITERATIONS; iteration++) {
   // Only branches ahead of the current branch go to the merge phase, whichever
   // cycle made their commits. Each was reviewed in this cycle.
   const finishedIssues: typeof issues = [];
-  for (const [i, issue] of issues.entries()) {
+  for (const [i, issue] of wave.entries()) {
     const outcome = settled[i];
     if (outcome?.status === "rejected") {
       console.error(
