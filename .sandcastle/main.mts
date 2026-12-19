@@ -40,10 +40,10 @@ const MAX_ITERATIONS = 10; // Model per role, declared once so a run's name and 
 // apart. `sandcastle init` fills each from its `--model`; give a role a
 // stronger model by changing its line.
 const MODELS = {
-  planner: "zai/glm-5.4",
-  implementer: "zai/glm-5.4",
+  planner: "zai/glm-5.3",
+  implementer: "zai/glm-5.3-flash",
   reviewer: "zai/glm-5.4",
-  merger: "zai/glm-5.4",
+  merger: "zai/glm-5.3-flash",
 } as const;
 // The run name shows in the startup banner and the log file's name, so a
 // role, its model and the start time say which model answered.
