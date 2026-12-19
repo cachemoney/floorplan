@@ -630,18 +630,26 @@ const FONT_RANGES = {
 const fontCss = [['Inter', 'inter'], ['JetBrains Mono', 'jetbrains-mono']].flatMap(([family, file]) => Object.entries(FONT_RANGES).map(([subset, range]) =>
   `@font-face{font-family:"${family}";font-style:normal;font-display:swap;font-weight:100 900;unicode-range:${range};src:url(data:font/woff2;base64,${fs.readFileSync(path.join(vendor, 'fonts', `${file}-${subset}-wght-normal.woff2`)).toString('base64')}) format("woff2")}`)).join('\n');
 const graphQuery = fs.readFileSync(path.join(SKILL_DIR, 'assets', 'graph-query.js'), 'utf8');
-// Code goes in through scriptCode and the map's data through scriptJson (assets/page-safety.mjs), and the data
-// goes in last, so nothing in it can be taken for one of the page's own placeholders.
-const page = (g) => template
-  .replace('/*__GRAPH_QUERY__*/', () => scriptCode(graphQuery))
-  .replace('<!--__ELK_SCRIPT__-->', () => elkTag)
-  .replace('/*__FONTS__*/', () => fontCss)
-  .replace(/__FLOORPLAN_TITLE__/g, () => escapeHtml(`${arch.project.name} map`))
-  .replace(/__FLOORPLAN_LOGO__/g, () => dataUri('logo.png'))
-  .replace(/__FLOORPLAN_FAVICON__/g, () => dataUri('favicon.png'))
-  .replace('<!--__UI_EXTENSIONS__-->', () => uiScripts)
-  .replace('/*__FLOORPLAN_AGENTS__*/null', () => scriptJson(VIEWER_AGENTS))
-  .replace('/*__FLOORPLAN_DATA__*/null', () => scriptJson(g));
+// Code goes in through scriptCode and the map's data through scriptJson (assets/page-safety.mjs).
+// Every slot is filled in one pass over the template, so nothing that goes into the page is read back as a
+// slot of its own. The project's name comes from the map (text an agent or a person wrote) and sits in <title>,
+// ahead of every script: filled in one slot at a time, a name that spelled "/*__FLOORPLAN_AGENTS__*/null" took
+// the registry, and one that spelled "/*__FLOORPLAN_DATA__*/null" took the map itself, leaving a page with no
+// data. The viewer-safe agent registry (assets/agents.mjs) goes in ahead of the data, and the data last.
+const SLOTS = {
+  '/*__GRAPH_QUERY__*/': () => scriptCode(graphQuery),
+  '<!--__ELK_SCRIPT__-->': () => elkTag,
+  '/*__FONTS__*/': () => fontCss,
+  '__FLOORPLAN_TITLE__': () => escapeHtml(`${arch.project.name} map`),
+  '__FLOORPLAN_LOGO__': () => dataUri('logo.png'),
+  '__FLOORPLAN_FAVICON__': () => dataUri('favicon.png'),
+  '<!--__UI_EXTENSIONS__-->': () => uiScripts,
+  '/*__FLOORPLAN_AGENTS__*/null': () => scriptJson(VIEWER_AGENTS),
+  '/*__FLOORPLAN_DATA__*/null': (g) => scriptJson(g),
+};
+const SLOT = new RegExp(Object.keys(SLOTS).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+/** The page for a graph: the template with every slot filled in one pass. */
+const page = (g) => template.replace(SLOT, (slot) => SLOTS[slot](g));
 const uiDir = path.join(SKILL_DIR, 'assets', 'ui');
 const uiScripts = fs.existsSync(uiDir) ? fs.readdirSync(uiDir).filter((n) => n.endsWith('.js')).sort().map((n) => `<script>/* ui/${n} */\n${scriptCode(fs.readFileSync(path.join(uiDir, n), 'utf8'))}</script>`).join('\n') : '';
 // the map on disk (and as serve.mjs serves it): only its own scripts run, and it talks to nothing but its own

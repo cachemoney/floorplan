@@ -10,6 +10,7 @@ import vm from 'node:vm';
 import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 import { makeProject, run, readJson, writeJson, readGraph, cleanup, SKILL, lib, noClis } from './helpers.mjs';
+import { VIEWER_AGENTS } from '../skills/floorplan/assets/agents.mjs';
 
 const pageSafety = () => import(new URL('../skills/floorplan/assets/page-safety.mjs', import.meta.url));
 const LS = String.fromCharCode(0x2028), PS = String.fromCharCode(0x2029), RLO = String.fromCharCode(0x202e), ZWSP = String.fromCharCode(0x200b);
@@ -174,6 +175,111 @@ describe('hostile text in every field leaves a page whose data parses and round-
     assert.deepEqual([...out], ['</script><!--', true, true], 'the same strings and the same matches');
     // the hostile repo's route survives in the page's own data
     assert.ok(readGraph(root).routes.some((r) => r.p === '/x<!--<script>'));
+  });
+});
+
+// ---------- 1b. text that imitates the page's own placeholders ----------
+
+// The viewer's agent registry goes into the page before the map's data does, and the data goes in last, so text
+// from a repository that spells a placeholder is never taken for the page's own. Were it the other way round, a
+// summary holding "/*__FLOORPLAN_AGENTS__*/null" would have the registry spliced into it: the data would no
+// longer parse, and the page would be left without its registry. (The other placeholders hold <, > or &, which
+// the data never keeps, so these two are the ones that reach the page as written.)
+describe('text that spells the page\'s own placeholders', () => {
+  const AGENTS_SLOT = '/*__FLOORPLAN_AGENTS__*/null', DATA_SLOT = '/*__FLOORPLAN_DATA__*/null';
+  const T = `${AGENTS_SLOT} ${DATA_SLOT}`;
+  const count = (text, part) => text.split(part).length - 1;
+  let root;
+  before(() => {
+    root = makeProject({
+      'api/server.js': `export const port = 3000;\n`,
+      'web/app.js': `import { port } from '../api/server.js';\nexport default port;\n`,
+    }, {
+      arch: {
+        project: { name: `Shop ${T}`, summary: `Sells things. ${T}` },
+        nodes: [
+          { id: 'api', label: `Server ${T}`, kind: 'service', summary: `Answers. ${T}`, details: `Details. ${T}`, tags: [`tag ${T}`], paths: ['api/**'] },
+          { id: 'web', label: 'Website', kind: 'ui', summary: 'Pages.', paths: ['web/**'] },
+        ],
+        annotations: [{ path: 'api/server.js', note: `note ${T}` }],
+        flows: [{ id: 'f1', title: `Flow ${T}`, description: `about ${T}`, steps: [{ node: 'web', note: `asks ${T}` }, { node: 'api', note: `answers ${T}` }] }],
+        tour: [{ node: 'api', title: `Stop ${T}`, note: `Look ${T}` }],
+      },
+    });
+    writeJson(path.join(root, 'floorplan', 'descriptions', 'api.json'), { files: { 'api/server.js': { name: `Server file ${T}`, description: `Runs it. ${T}` } } });
+    writeJson(path.join(root, 'floorplan', 'recent-work.json'), { tasks: [{ title: `Task ${T}`, request: `asked ${T}`, summary: `did ${T}`, items: [{ ref: 'api/server.js', change: 'changed', note: `changed ${T}` }] }] });
+    writeJson(path.join(root, 'floorplan', 'custom-flows.json'), { flows: [{ id: 'c1', title: `Asked ${T}`, description: `d ${T}`, steps: [{ ref: 'n:web', note: `one ${T}` }, { ref: 'n:api', note: `two ${T}` }] }] });
+    run('scan.mjs', root);
+    run('build.mjs', root, '--no-claude-md', '--artifact');
+  });
+  after(() => cleanup(root));
+
+  test('the placeholders really are in the map, in every kind of written text', () => {
+    const g = readGraph(root);
+    const server = g.files.find((f) => f.p === 'api/server.js');
+    const written = [
+      g.project.name, g.project.summary, g.nodes[0].label, g.nodes[0].summary, g.nodes[0].details, g.nodes[0].tags[0],
+      server.note, g.flows[0].title, g.flows[0].description, g.flows[0].steps[0].note, g.flows[1].title, g.flows[1].steps[1].note,
+      g.tour[0].title, g.tour[0].note, server.name, server.d, g.recent.tasks[0].title, g.recent.tasks[0].request,
+      g.recent.tasks[0].summary, g.recent.items[0].note,
+    ];
+    assert.ok(written.length >= 20);
+    for (const v of written) assert.ok(typeof v === 'string' && v.includes(T), `holds both placeholders: ${v}`);
+  });
+
+  /** The registry as one page holds it: its JSON, how many times it is declared, and every other script's share of the placeholders. */
+  async function registryOf(file) {
+    const html = fs.readFileSync(file, 'utf8');
+    const { graph, blocks } = await dataOf(html);
+    const holding = blocks.filter((b) => b.body.includes('const AGENTS = '));
+    const declared = /\nconst AGENTS = (.*);\n/.exec(holding[0]?.body || '');
+    return {
+      graph, blocks, declared: count(html, 'const AGENTS = '),
+      json: declared ? declared[1] : null,
+      // the placeholders as text, per script: the data block's, and everyone else's put together
+      inData: count(blocks.find((b) => b.body.startsWith('window.FLOORPLAN = ')).body, AGENTS_SLOT),
+      elsewhere: blocks.filter((b) => !b.body.startsWith('window.FLOORPLAN = ')).reduce((n, b) => n + count(b.body, AGENTS_SLOT) + count(b.body, DATA_SLOT), 0),
+    };
+  }
+
+  test('the page\'s registry is the Agent Registry exactly, once, and the map\'s text stays text', async () => {
+    const page = await registryOf(path.join(root, 'floorplan', 'index.html'));
+    assert.deepEqual(page.graph, readGraph(root), 'the data block still holds exactly graph.json');
+    assert.equal(page.declared, 1, 'the registry is declared once');
+    assert.deepEqual(JSON.parse(page.json), VIEWER_AGENTS, 'and it is the viewer-safe projection of the registry');
+    assert.equal(page.inData, count(JSON.stringify(page.graph), AGENTS_SLOT), 'every placeholder in the map is still in the data block, as text');
+    assert.equal(page.elsewhere, 0, 'and none of them was filled in anywhere else');
+    // the name sits in <title>, ahead of every script, so it is where a slot would have been taken from first
+    const title = /<title>(.*)<\/title>/.exec(fs.readFileSync(path.join(root, 'floorplan', 'index.html'), 'utf8'))[1];
+    assert.equal(title, `Shop ${T} map`, 'the name is the title, spelled as written');
+  });
+
+  test('the copy for the Claude app and an exported copy carry the same untouched registry', async () => {
+    const artifact = await registryOf(path.join(root, 'floorplan', 'artifact.html'));
+    assert.equal(artifact.graph.meta.agent, 'claude');
+    assert.equal(artifact.declared, 1);
+    assert.deepEqual(JSON.parse(artifact.json), VIEWER_AGENTS);
+    assert.equal(artifact.elsewhere, 0);
+    const file = path.join(root, 'shared.html');
+    execFileSync(process.execPath, [path.join(root, 'floorplan', 'serve.mjs'), '--export', file, '--include', 'flows,notes,recent'], { cwd: root });
+    const exported = await registryOf(file);
+    assert.equal(exported.declared, 1);
+    assert.deepEqual(JSON.parse(exported.json), VIEWER_AGENTS);
+    assert.equal(exported.elsewhere, 0);
+    assert.ok(exported.graph.project.name.includes(T), 'the exported copy keeps the text as it was written');
+  });
+
+  test('the page works its agent labels out from the registry, whatever the map\'s text says', () => {
+    const html = fs.readFileSync(path.join(root, 'floorplan', 'index.html'), 'utf8');
+    const code = /\nconst AGENTS = (\{.*\});\n(const AGENT_ID = .*\nconst AGENT = .*\n)/.exec(html);
+    assert.ok(code, 'the registry is followed by the lines that read it');
+    /** `AGENT` as the page works it out: the CLI the server runs, else the agent that built the map. */
+    const agent = (server, builtBy) => JSON.parse(JSON.stringify(vm.runInNewContext(`const AGENTS = ${code[1]};\n${code[2]}AGENT`, { window: { FLOORPLAN_SERVER: server }, G: { meta: { agent: builtBy } } })));
+    assert.deepEqual(agent(undefined, 'codex'), VIEWER_AGENTS.codex);
+    assert.deepEqual(agent(undefined, 'none'), VIEWER_AGENTS.none);
+    assert.deepEqual(agent({ engine: 'pi', want: 'claude' }, 'claude'), VIEWER_AGENTS.pi, 'the CLI the server runs wins over the map');
+    assert.deepEqual(agent({ want: 'antigravity' }, 'none'), VIEWER_AGENTS.antigravity, 'then the one the server wanted');
+    assert.deepEqual(agent(undefined, 'not-an-agent'), VIEWER_AGENTS.claude, 'a name the registry doesn\'t know falls back to Claude Code');
   });
 });
 
