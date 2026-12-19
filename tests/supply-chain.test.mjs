@@ -63,7 +63,9 @@ test('nothing to install: no dependencies and no install scripts', () => {
   const pkg = json('package.json');
   for (const k of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'bundledDependencies']) assert.equal(pkg[k], undefined, `package.json ${k}. ${UPDATE}`);
   assert.equal(pkg.version, undefined, `package.json version. ${UPDATE}`);
-  assert.deepEqual(pkg.scripts, { test: 'node --test' }, `package.json scripts: only the tests. ${UPDATE}`);
+  // `sandcastle` starts the maintainers' own issue automation (.sandcastle/), which installs what it needs
+  // by itself. It is no install script, and neither the plugin nor a map ever runs it.
+  assert.deepEqual(pkg.scripts, { test: 'node --test', sandcastle: 'tsx .sandcastle/main.mts' }, `package.json scripts: only the tests and the maintainers' sandcastle runner. ${UPDATE}`);
   assert.ok(Array.isArray(pkg.keywords) && pkg.keywords.includes('pi-package'), `package.json pi-package keyword. ${UPDATE}`);
   assert.deepEqual(pkg.pi, { skills: ['./skills'] }, `package.json pi.skills. ${UPDATE}`);
   assert.ok(!allFiles(REPO).some((f) => /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(f)), 'no lockfile, because nothing is installed');
@@ -206,13 +208,22 @@ test('checksums tell an exact copy of a release from a changed one', async () =>
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
-test('agent registry has zero Node imports and locks the expected CLI binary list', async () => {
+test('agent registry has zero imports and locks the expected engines and CLI binary list', async () => {
   const regSrc = read(path.join(SKILL, 'assets', 'agents.mjs'));
-  assert.doesNotMatch(regSrc, /from\s+['"]node:|require\(\s*['"]node:/, `agents.mjs must stay pure-data with zero Node imports. ${UPDATE}`);
-  const { AGENTS } = await import(new URL('../skills/floorplan/assets/agents.mjs', import.meta.url));
+  // any import or require at all, not only "node:…": the registry is copied next to every map and must stay pure data
+  assert.doesNotMatch(regSrc, /\bimport\b|\brequire\s*\(|\bexport\b[^\n]*\bfrom\b/, `agents.mjs must stay pure-data with zero imports. ${UPDATE}`);
+  const { ENGINE_ORDER, AGENTS } = await import(new URL('../skills/floorplan/assets/agents.mjs', import.meta.url));
+  assert.deepEqual(ENGINE_ORDER, ['claude', 'codex', 'antigravity', 'opencode', 'pi', 'copilot'], `engine order changed. ${UPDATE}`);
+  assert.deepEqual(Object.keys(AGENTS), [...ENGINE_ORDER, 'none'], `registered agents changed. ${UPDATE}`);
   assert.deepEqual(
     Object.values(AGENTS).map((a) => a.bin).filter(Boolean).sort(),
     ['agy', 'claude', 'codex', 'copilot', 'opencode', 'pi'],
     `registered binaries changed. ${UPDATE}`,
   );
+  // one shape for every agent: display fields, plus the internal fields the viewer's copy leaves out
+  const FIELDS = ['app', 'bin', 'cli', 'cliFlagAliases', 'docs', 'id', 'name', 'scrubEnv', 'signIn', 'versionPattern'];
+  for (const [id, a] of Object.entries(AGENTS)) {
+    assert.equal(a.id, id, `AGENTS.${id}.id`);
+    assert.deepEqual(Object.keys(a).sort(), FIELDS, `AGENTS.${id} fields. ${UPDATE}`);
+  }
 });
