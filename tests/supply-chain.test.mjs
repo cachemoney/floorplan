@@ -64,8 +64,8 @@ test('nothing to install: no dependencies and no install scripts', () => {
   for (const k of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'bundledDependencies']) assert.equal(pkg[k], undefined, `package.json ${k}. ${UPDATE}`);
   assert.equal(pkg.version, undefined, `package.json version. ${UPDATE}`);
   // `sandcastle` starts the maintainers' own issue automation (.sandcastle/), which installs what it needs
-  // by itself. It is no install script, and neither the plugin nor a map ever runs it.
-  assert.deepEqual(pkg.scripts, { test: 'node --test', sandcastle: 'tsx .sandcastle/main.mts' }, `package.json scripts: only the tests and the maintainers' sandcastle runner. ${UPDATE}`);
+  // by itself, and `logs` runs its built-in log viewer. Neither is an install script, and neither the plugin nor a map ever runs them.
+  assert.deepEqual(pkg.scripts, { test: 'node --test', sandcastle: 'tsx .sandcastle/main.mts', logs: 'sandcastle logs' }, `package.json scripts: only the tests and the maintainers' sandcastle runner/log viewer. ${UPDATE}`);
   assert.ok(Array.isArray(pkg.keywords) && pkg.keywords.includes('pi-package'), `package.json pi-package keyword. ${UPDATE}`);
   assert.deepEqual(pkg.pi, { skills: ['./skills'] }, `package.json pi.skills. ${UPDATE}`);
   assert.ok(!allFiles(REPO).some((f) => /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(f)), 'no lockfile, because nothing is installed');
